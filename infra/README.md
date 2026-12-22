@@ -18,8 +18,14 @@ The game is a static site, so the hosting is small:
   from a workstation with your own credentials and never by the pipeline:
   - the IAM role GitHub Actions assumes, through OpenID Connect, so no AWS keys
     exist anywhere. Only a job in this repository's `production` environment can
-    assume it, and it can do nothing but assume this app's CDK deploy and
-    file-publishing roles. Pull requests get no AWS access.
+    assume it, and it can do nothing but assume the site deploy role below and
+    this app's CDK file-publishing role. Pull requests get no AWS access.
+  - the **site deploy role**, which the CDK command line uses in place of the
+    bootstrap's own deploy role. That one may run change sets on any stack in
+    the account, and CloudFormation runs each stack under that stack's own
+    execution role, which for other CDK apps is usually AdministratorAccess.
+    This one can only create and run change sets on the site stack, under this
+    app's execution role, and can't delete the stack.
   - the CloudFormation **execution policy** for this app's own CDK bootstrap
     (qualifier `ihtasting`), in place of the AdministratorAccess a default
     bootstrap gives CloudFormation. It reaches only the site's resources: names
@@ -31,8 +37,9 @@ The game is a static site, so the hosting is small:
     attached, and it caps every role at what the site upload needs, so a deploy
     can't create its way to more access.
 
-**What protects the account.** A deploy can change only what the execution
-policy allows (see `src/deploy-permissions.ts`). Which code deploys is still
+**What protects the account.** A deploy can touch only the site stack, and
+can change only what the execution policy allows (see
+`src/deploy-permissions.ts`). Which code deploys is still
 GitHub's call: the `production` environment accepts only `main`, `main` accepts
 only reviewed pull requests, and the environment's required reviewer approves
 each deploy; set all three up in step 1 below. The role itself also requires
@@ -45,14 +52,15 @@ publishes its metrics, so nothing has to cross regions.
 
 ## Layout
 
-| File            | What it holds                                                     |
-| --------------- | ----------------------------------------------------------------- |
-| `src/config.ts` | Every input: committed constants and validated CDK context        |
-| `src/app.ts`    | The stacks, app-wide policies and which system goes where         |
-| `src/site.ts`   | The site: bucket, distribution, headers, certificate, DNS, upload |
-| `src/ci.ts`     | The GitHub Actions deploy role                                    |
-| `src/main.ts`   | The CDK entry point                                               |
-| `test/`         | Template tests and one snapshot per stack                         |
+| File                        | What it holds                                                     |
+| --------------------------- | ----------------------------------------------------------------- |
+| `src/config.ts`             | Every input: committed constants and validated CDK context        |
+| `src/app.ts`                | The stacks, app-wide policies and which system goes where         |
+| `src/site.ts`               | The site: bucket, distribution, headers, certificate, DNS, upload |
+| `src/ci.ts`                 | The deploy roles and the bootstrap's policies                     |
+| `src/deploy-permissions.ts` | What a deploy, and the roles it creates, may do                   |
+| `src/main.ts`               | The CDK entry point                                               |
+| `test/`                     | Template tests and one snapshot per stack                         |
 
 ## Working on it
 
@@ -134,12 +142,12 @@ first, since the app synthesizes both stacks.
 
 4. **Bootstrap CDK for this app** in `us-east-1`, under its own qualifier and
    with the execution policy from step 3. This adds a second toolkit stack beside
-   the account's default one, which stays as it is.
+   the account's default one, which stays as it is. Run it from `infra/`:
+   `cdk.json` names the toolkit stack (`CDKToolkit-InstituteOfHigherTasting`).
 
    ```sh
    npx cdk bootstrap aws://<account-id>/us-east-1 \
      --qualifier ihtasting \
-     --toolkit-stack-name CDKToolkit-InstituteOfHigherTasting \
      --cloudformation-execution-policies <ExecutionPolicyArn>
    ```
 

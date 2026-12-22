@@ -14,7 +14,7 @@ import { githubActions, permissionsBoundaryPolicy } from "@composurecdk/iam";
 import type { TopicBuilderResult } from "@composurecdk/sns";
 
 import { ciSystem } from "./ci.js";
-import { BOOTSTRAP, DOMAIN, GITHUB, REGION, loadSettings } from "./config.js";
+import { BOOTSTRAP, SITE_DEPLOY_ROLE_ARN, DOMAIN, GITHUB, REGION, loadSettings } from "./config.js";
 import { siteSystem } from "./site.js";
 
 export const SITE_STACK = "InstituteOfHigherTastingSite";
@@ -52,7 +52,12 @@ export function buildApp(app: App, processEnv: NodeJS.ProcessEnv, baseDir: strin
   // account data. The deploy role can only reach its own account, and
   // the zone and alert address arrive as parameters at deploy time.
   const { stack: siteStack } = stack(`${DOMAIN.domainName}: static site on S3 and CloudFront`)
-    .synthesizer(new DefaultStackSynthesizer({ qualifier: BOOTSTRAP.qualifier }))
+    .synthesizer(
+      new DefaultStackSynthesizer({
+        qualifier: BOOTSTRAP.qualifier,
+        deployRoleArn: SITE_DEPLOY_ROLE_ARN,
+      }),
+    )
     .build(app, SITE_STACK);
   // Every role the site creates carries the boundary the execution policy demands.
   permissionsBoundaryPolicy(siteStack, { name: BOOTSTRAP.boundaryPolicyName });

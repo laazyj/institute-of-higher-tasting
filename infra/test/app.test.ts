@@ -1,11 +1,11 @@
-import { type App, Stack } from "aws-cdk-lib";
+import { type App, DefaultStackSynthesizer, Stack } from "aws-cdk-lib";
 import { Annotations, Match, Template } from "aws-cdk-lib/assertions";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { constraints } from "@composurecdk/cloudformation";
 
 import { CI_STACK, SITE_ALARM_PREFIX, SITE_PARAMETERS, SITE_STACK } from "../src/app.js";
-import { BOOTSTRAP } from "../src/config.js";
+import { BOOTSTRAP, SITE_DEPLOY_ROLE_ARN } from "../src/config.js";
 import { CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY, SITE_CACHE_CONTROL } from "../src/site.js";
 import { TEST_ACCOUNT, testApp } from "./support.js";
 
@@ -26,6 +26,20 @@ function only(template: Template, type: string): Record<string, unknown> {
   expect(found, type).toHaveLength(1);
   return found[0];
 }
+
+/** An ARN in the stack's own account, as CDK renders it. */
+const accountArn = (service: string, resource: string, region = "") => ({
+  "Fn::Join": [
+    "",
+    [
+      "arn:",
+      { Ref: "AWS::Partition" },
+      `:${service}:${region}:`,
+      { Ref: "AWS::AccountId" },
+      `:${resource}`,
+    ],
+  ],
+});
 
 describe("the app", () => {
   let app: App;
@@ -278,9 +292,17 @@ describe("the app", () => {
     };
     const bootstrapRole = (kind: string) =>
       `arn:aws:iam::${TEST_ACCOUNT}:role/cdk-${BOOTSTRAP.qualifier}-${kind}-role-${TEST_ACCOUNT}-us-east-1`;
+    const roles = () => all(templates[CI_STACK], "AWS::IAM::Role");
+    const githubRole = () => roles().find((r) => r.RoleName === undefined);
+    const siteDeployRole = () => roles().find((r) => r.RoleName === BOOTSTRAP.deployRoleName);
+    const statementsOf = (role: Record<string, unknown> | undefined) =>
+      (role?.Policies as { PolicyDocument: { Statement: unknown[] } }[]).flatMap(
+        (p) => p.PolicyDocument.Statement,
+      );
 
     it("trusts only the deploy workflow on main, in the production environment of this repository", () => {
-      expect(only(templates[CI_STACK], "AWS::IAM::Role").AssumeRolePolicyDocument).toEqual({
+      expect(roles()).toHaveLength(2);
+      expect(githubRole()?.AssumeRolePolicyDocument).toEqual({
         Statement: [
           {
             ...TRUST,
@@ -294,28 +316,93 @@ describe("the app", () => {
       templates[CI_STACK].resourceCountIs("AWS::IAM::OIDCProvider", 0);
     });
 
-    it("can only assume CDK's deploy and file-publishing roles in this account and region", () => {
-      expect(all(templates[CI_STACK], "AWS::IAM::Policy").map((p) => p.PolicyDocument)).toEqual([
+    it("can only assume CDK's file-publishing role, and is trusted by the site deploy role", () => {
+      expect(githubRole()?.Policies).toBeUndefined();
+      expect(only(templates[CI_STACK], "AWS::IAM::Policy").PolicyDocument).toEqual({
+        Statement: [
+          {
+            Action: "sts:AssumeRole",
+            Effect: "Allow",
+            Resource: bootstrapRole("file-publishing"),
+          },
+        ],
+        Version: "2012-10-17",
+      });
+    });
+
+    it("deploys the site stack through its own deploy role, not the bootstrap's", () => {
+      expect(siteDeployRole()?.AssumeRolePolicyDocument).toEqual({
+        Statement: [
+          {
+            Action: "sts:AssumeRole",
+            Effect: "Allow",
+            Principal: { AWS: { "Fn::GetAtt": [expect.stringMatching(/deployRole/), "Arn"] } },
+          },
+        ],
+        Version: "2012-10-17",
+      });
+      const cloudformation = (resource: string) =>
+        accountArn("cloudformation", resource, "us-east-1");
+      expect(statementsOf(siteDeployRole())).toEqual([
         {
-          Statement: [
-            {
-              Action: "sts:AssumeRole",
-              Effect: "Allow",
-              Resource: [bootstrapRole("deploy"), bootstrapRole("file-publishing")],
-            },
+          Action: [
+            "cloudformation:ContinueUpdateRollback",
+            "cloudformation:CreateChangeSet",
+            "cloudformation:DeleteChangeSet",
+            "cloudformation:DescribeChangeSet",
+            "cloudformation:DescribeStackEvents",
+            "cloudformation:DescribeStacks",
+            "cloudformation:ExecuteChangeSet",
+            "cloudformation:GetTemplate",
+            "cloudformation:GetTemplateSummary",
+            "cloudformation:RollbackStack",
+            "cloudformation:UpdateTerminationProtection",
           ],
-          Version: "2012-10-17",
+          Effect: "Allow",
+          Resource: [
+            cloudformation("changeSet/cdk-deploy-change-set/*"),
+            cloudformation(`stack/${SITE_STACK}/*`),
+          ],
         },
+        {
+          Action: "cloudformation:DescribeStacks",
+          Effect: "Allow",
+          Resource: cloudformation(`stack/${BOOTSTRAP.toolkitStackName}/*`),
+        },
+        {
+          Action: "iam:PassRole",
+          Effect: "Allow",
+          Resource: {
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                { Ref: "AWS::Partition" },
+                ":iam::",
+                { Ref: "AWS::AccountId" },
+                `:role/cdk-${BOOTSTRAP.qualifier}-cfn-exec-role-`,
+                { Ref: "AWS::AccountId" },
+                "-us-east-1",
+              ],
+            ],
+          },
+        },
+        expect.objectContaining({ Action: ["ssm:GetParameter", "ssm:GetParameters"] }),
+        expect.objectContaining({ Action: ["s3:GetBucket*", "s3:GetObject*", "s3:List*"] }),
+        { Action: "sts:GetCallerIdentity", Effect: "Allow", Resource: "*" },
       ]);
+    });
+
+    it("points the site stack's CLI at that role", () => {
+      const { synthesizer } = stackOf(app, SITE_STACK);
+      if (!(synthesizer instanceof DefaultStackSynthesizer))
+        throw new Error("not a default synthesizer");
+      expect(synthesizer.deployRoleArn).toBe(SITE_DEPLOY_ROLE_ARN);
+      expect(SITE_DEPLOY_ROLE_ARN).toMatch(new RegExp(`:role/${BOOTSTRAP.deployRoleName}$`));
     });
   });
   describe("deploy permissions", () => {
-    const iamArn = (resource: string) => ({
-      "Fn::Join": [
-        "",
-        ["arn:", { Ref: "AWS::Partition" }, ":iam::", { Ref: "AWS::AccountId" }, `:${resource}`],
-      ],
-    });
+    const iamArn = (resource: string) => accountArn("iam", resource);
     const BOUNDARY = iamArn(`policy/${BOOTSTRAP.boundaryPolicyName}`);
     const SITE_ROLES = iamArn(`role/${SITE_STACK}-*`);
     let execution: {

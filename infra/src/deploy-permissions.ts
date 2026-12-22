@@ -10,11 +10,13 @@ import { createStatementBuilder, type StatementBuilder } from "@composurecdk/iam
  */
 
 export interface DeployScope {
-  /** This app's own CDK bootstrap: its qualifier and the two policies' names. */
+  /** This app's own CDK bootstrap and the names of what the CI stack adds to it. */
   readonly bootstrap: {
     readonly qualifier: string;
     readonly executionPolicyName: string;
     readonly boundaryPolicyName: string;
+    readonly toolkitStackName: string;
+    readonly deployRoleName: string;
   };
   /** The site stack's name: CloudFormation prefixes the names it generates with it. */
   readonly stackName: string;
@@ -45,23 +47,69 @@ function names(scope: DeployScope) {
     topics: arn("sns", `${stackName}-*`, region),
     alarms: arn("cloudwatch", `alarm:${scope.alarmNamePrefix}*`, region),
     hostedZones: arn("route53", "hostedzone/*", "", ""),
+    bootstrapVersion: arn("ssm", `parameter/cdk-bootstrap/${bootstrap.qualifier}/version`, region),
+    executionRole: arn(
+      "iam",
+      `role/cdk-${bootstrap.qualifier}-cfn-exec-role-${Aws.ACCOUNT_ID}-${region}`,
+    ),
+    stack: arn("cloudformation", `stack/${stackName}/*`, region),
     boundary: arn("iam", `policy/${bootstrap.boundaryPolicyName}`),
   };
+}
+
+/**
+ * What the CDK CLI may do to deploy the site: change sets on the site stack
+ * only, under this app's execution role only. Unlike the bootstrap's own
+ * deploy role, it can't reach another stack, which CloudFormation would run
+ * under that stack's own (often admin) execution role.
+ */
+export function deployRoleStatements(scope: DeployScope): StatementBuilder[] {
+  const { region, bootstrap } = scope;
+  const n = names(scope);
+  return [
+    allow(
+      [
+        "cloudformation:CreateChangeSet",
+        "cloudformation:DescribeChangeSet",
+        "cloudformation:ExecuteChangeSet",
+        "cloudformation:DeleteChangeSet",
+        "cloudformation:DescribeStacks",
+        "cloudformation:DescribeStackEvents",
+        "cloudformation:GetTemplate",
+        "cloudformation:GetTemplateSummary",
+        "cloudformation:RollbackStack",
+        "cloudformation:ContinueUpdateRollback",
+        "cloudformation:UpdateTerminationProtection",
+      ],
+      // The CDK CLI's default change set name; the stack ARN is the real scope.
+      [n.stack, arn("cloudformation", "changeSet/cdk-deploy-change-set/*", region)],
+    ),
+    allow(
+      ["cloudformation:DescribeStacks"],
+      [arn("cloudformation", `stack/${bootstrap.toolkitStackName}/*`, region)],
+    ),
+    allow(["iam:PassRole"], [n.executionRole]),
+    allow(["ssm:GetParameter", "ssm:GetParameters"], [n.bootstrapVersion]),
+    allow(["s3:GetObject*", "s3:GetBucket*", "s3:List*"], [n.assets, `${n.assets}/*`]),
+    allow(["sts:GetCallerIdentity"], ["*"]).allowWildcardResources(true),
+  ];
 }
 
 /** The CloudFormation execution policy for the site stack. */
 export function executionStatements(scope: DeployScope): StatementBuilder[] {
   const { region, domainName } = scope;
-  const { qualifier } = scope.bootstrap;
   const n = names(scope);
   const withBoundary = { StringEquals: { "iam:PermissionsBoundary": n.boundary } };
   return [
-    allow(
-      ["ssm:GetParameters"],
-      [arn("ssm", `parameter/cdk-bootstrap/${qualifier}/version`, region)],
-    ),
+    allow(["ssm:GetParameters"], [n.bootstrapVersion]),
     allow(["s3:GetObject"], [`${n.assets}/*`]),
     allow(["s3:*"], [...n.buckets, ...n.objects]),
+    // Every site bucket is retained, so a deploy never deletes one, nor needs
+    // to drop its public access block.
+    createStatementBuilder()
+      .deny()
+      .actions(["s3:DeleteBucket", "s3:DeletePublicAccessBlock"])
+      .resources(n.buckets),
     // Roles only for the stack, and only with the boundary attached.
     allow(
       [

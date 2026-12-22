@@ -203,10 +203,7 @@
             {
               "Action": "sts:AssumeRole",
               "Effect": "Allow",
-              "Resource": [
-                "arn:aws:iam::111111111111:role/cdk-ihtasting-deploy-role-111111111111-us-east-1",
-                "arn:aws:iam::111111111111:role/cdk-ihtasting-file-publishing-role-111111111111-us-east-1",
-              ],
+              "Resource": "arn:aws:iam::111111111111:role/cdk-ihtasting-file-publishing-role-111111111111-us-east-1",
             },
           ],
           "Version": "2012-10-17",
@@ -296,6 +293,25 @@
                   ],
                 },
               ],
+            },
+            {
+              "Action": [
+                "s3:DeleteBucket",
+                "s3:DeletePublicAccessBlock",
+              ],
+              "Effect": "Deny",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":s3:::instituteofhighertastingsite-*",
+                  ],
+                ],
+              },
             },
             {
               "Action": [
@@ -766,6 +782,211 @@
         },
       },
       "Type": "AWS::IAM::ManagedPolicy",
+    },
+    "CisiteDeployRole670BF20D": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::GetAtt": [
+                    "CideployRole54B62273",
+                    "Arn",
+                  ],
+                },
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Deploys the Institute of Higher Tasting site stack, and nothing else",
+        "MaxSessionDuration": 3600,
+        "Policies": [
+          {
+            "PolicyDocument": {
+              "Statement": [
+                {
+                  "Action": [
+                    "cloudformation:ContinueUpdateRollback",
+                    "cloudformation:CreateChangeSet",
+                    "cloudformation:DeleteChangeSet",
+                    "cloudformation:DescribeChangeSet",
+                    "cloudformation:DescribeStackEvents",
+                    "cloudformation:DescribeStacks",
+                    "cloudformation:ExecuteChangeSet",
+                    "cloudformation:GetTemplate",
+                    "cloudformation:GetTemplateSummary",
+                    "cloudformation:RollbackStack",
+                    "cloudformation:UpdateTerminationProtection",
+                  ],
+                  "Effect": "Allow",
+                  "Resource": [
+                    {
+                      "Fn::Join": [
+                        "",
+                        [
+                          "arn:",
+                          {
+                            "Ref": "AWS::Partition",
+                          },
+                          ":cloudformation:us-east-1:",
+                          {
+                            "Ref": "AWS::AccountId",
+                          },
+                          ":changeSet/cdk-deploy-change-set/*",
+                        ],
+                      ],
+                    },
+                    {
+                      "Fn::Join": [
+                        "",
+                        [
+                          "arn:",
+                          {
+                            "Ref": "AWS::Partition",
+                          },
+                          ":cloudformation:us-east-1:",
+                          {
+                            "Ref": "AWS::AccountId",
+                          },
+                          ":stack/InstituteOfHigherTastingSite/*",
+                        ],
+                      ],
+                    },
+                  ],
+                },
+                {
+                  "Action": "cloudformation:DescribeStacks",
+                  "Effect": "Allow",
+                  "Resource": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition",
+                        },
+                        ":cloudformation:us-east-1:",
+                        {
+                          "Ref": "AWS::AccountId",
+                        },
+                        ":stack/CDKToolkit-InstituteOfHigherTasting/*",
+                      ],
+                    ],
+                  },
+                },
+                {
+                  "Action": "iam:PassRole",
+                  "Effect": "Allow",
+                  "Resource": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition",
+                        },
+                        ":iam::",
+                        {
+                          "Ref": "AWS::AccountId",
+                        },
+                        ":role/cdk-ihtasting-cfn-exec-role-",
+                        {
+                          "Ref": "AWS::AccountId",
+                        },
+                        "-us-east-1",
+                      ],
+                    ],
+                  },
+                },
+                {
+                  "Action": [
+                    "ssm:GetParameter",
+                    "ssm:GetParameters",
+                  ],
+                  "Effect": "Allow",
+                  "Resource": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition",
+                        },
+                        ":ssm:us-east-1:",
+                        {
+                          "Ref": "AWS::AccountId",
+                        },
+                        ":parameter/cdk-bootstrap/ihtasting/version",
+                      ],
+                    ],
+                  },
+                },
+                {
+                  "Action": [
+                    "s3:GetBucket*",
+                    "s3:GetObject*",
+                    "s3:List*",
+                  ],
+                  "Effect": "Allow",
+                  "Resource": [
+                    {
+                      "Fn::Join": [
+                        "",
+                        [
+                          "arn:",
+                          {
+                            "Ref": "AWS::Partition",
+                          },
+                          ":s3:::cdk-ihtasting-assets-",
+                          {
+                            "Ref": "AWS::AccountId",
+                          },
+                          "-us-east-1",
+                        ],
+                      ],
+                    },
+                    {
+                      "Fn::Join": [
+                        "",
+                        [
+                          "arn:",
+                          {
+                            "Ref": "AWS::Partition",
+                          },
+                          ":s3:::cdk-ihtasting-assets-",
+                          {
+                            "Ref": "AWS::AccountId",
+                          },
+                          "-us-east-1/*",
+                        ],
+                      ],
+                    },
+                  ],
+                },
+                {
+                  "Action": "sts:GetCallerIdentity",
+                  "Effect": "Allow",
+                  "Resource": "*",
+                },
+              ],
+              "Version": "2012-10-17",
+            },
+            "PolicyName": "deploy",
+          },
+        ],
+        "RoleName": "InstituteOfHigherTastingSiteDeploy",
+        "Tags": [
+          {
+            "Key": "project",
+            "Value": "institute-of-higher-tasting",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
     },
   },
 }

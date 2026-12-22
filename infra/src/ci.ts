@@ -1,4 +1,4 @@
-import type { IOpenIdConnectProvider } from "aws-cdk-lib/aws-iam";
+import { ArnPrincipal, type IOpenIdConnectProvider } from "aws-cdk-lib/aws-iam";
 
 import { outputs } from "@composurecdk/cloudformation";
 import { compose, ref } from "@composurecdk/core";
@@ -11,7 +11,12 @@ import {
   type RoleBuilderResult,
 } from "@composurecdk/iam";
 
-import { boundaryStatements, executionStatements, type DeployScope } from "./deploy-permissions.js";
+import {
+  boundaryStatements,
+  deployRoleStatements,
+  executionStatements,
+  type DeployScope,
+} from "./deploy-permissions.js";
 
 interface CiOptions {
   /** The repository allowed to deploy, pinned by id, and its deploy environment (limit it to `main`). */
@@ -76,13 +81,21 @@ export function ciSystem(options: CiOptions) {
           }),
         )
         .grant(
-          cdkBootstrapGrants.assume(["deploy", "file-publishing"], {
+          cdkBootstrapGrants.assume(["file-publishing"], {
             regions,
             qualifier: bootstrap.qualifier,
           }),
         ),
+      // Stands in for the bootstrap's deploy role, which the GitHub role can't
+      // assume. Its trust names the GitHub role, which in the same account is
+      // all AssumeRole needs (a grant on the GitHub role would be a cycle).
+      siteDeployRole: createRoleBuilder()
+        .roleName(bootstrap.deployRoleName)
+        .description("Deploys the Institute of Higher Tasting site stack, and nothing else")
+        .assumedBy(ref("deployRole", (r: RoleBuilderResult) => new ArnPrincipal(r.role.roleArn)))
+        .addInlinePolicyStatements("deploy", deployRoleStatements(deployScope)),
     },
-    { boundaryPolicy: [], executionPolicy: [], deployRole: [] },
+    { boundaryPolicy: [], executionPolicy: [], deployRole: [], siteDeployRole: ["deployRole"] },
   ).afterBuild(
     outputs({
       ExecutionPolicyArn: {

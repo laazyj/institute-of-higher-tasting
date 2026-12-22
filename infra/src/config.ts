@@ -18,7 +18,17 @@ export const BOOTSTRAP = {
   qualifier: "ihtasting",
   executionPolicyName: "InstituteOfHigherTastingCdkExecution",
   boundaryPolicyName: "InstituteOfHigherTastingBoundary",
+  toolkitStackName: "CDKToolkit-InstituteOfHigherTasting",
+  /**
+   * Replaces the bootstrap's own deploy role, whose CloudFormation actions
+   * reach every stack in the account (and so every other stack's execution
+   * role). This one can change only the site stack.
+   */
+  deployRoleName: "InstituteOfHigherTastingSiteDeploy",
 } as const;
+
+/** The site deploy role, in the synthesizer's placeholder form, for the site stack's CLI. */
+export const SITE_DEPLOY_ROLE_ARN = `arn:\${AWS::Partition}:iam::\${AWS::AccountId}:role/${BOOTSTRAP.deployRoleName}`;
 
 /** The public GitHub repository allowed to deploy. Ids pin it against a name being re-registered. */
 export const GITHUB = {

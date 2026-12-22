@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  CDK_DISABLE_CLI_TELEMETRY: "true"
+  CDK_DISABLE_CLI_TELEMETRY: 'true'
 
 jobs:
   build:

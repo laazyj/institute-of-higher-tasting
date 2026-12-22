@@ -1,5 +1,6 @@
 {
   "app": "npx tsx src/main.ts",
+  "toolkitStackName": "CDKToolkit-InstituteOfHigherTasting",
   "watch": {
     "include": ["src/**"],
     "exclude": ["node_modules", "cdk.out"]

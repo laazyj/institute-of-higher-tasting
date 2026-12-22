@@ -28,10 +28,13 @@ The game is a static site, so the hosting is small:
     app's execution role, and can't delete the stack.
   - the CloudFormation **execution policy** for this app's own CDK bootstrap
     (qualifier `ihtasting`), in place of the AdministratorAccess a default
-    bootstrap gives CloudFormation. It reaches only the site's resources: names
-    CloudFormation generates from the site stack's name, DNS changes to
-    `institute.jasonduffett.net` and names under it, and its certificate,
-    distribution and alarms. Other CDK apps in the account keep their own
+    bootstrap gives CloudFormation. It reaches names CloudFormation generates from
+    the site stack's name, DNS changes to `institute.jasonduffett.net` and names
+    under it, and the site's certificate and alarms. One gap remains: CloudFront
+    puts no names in its ARNs, so it may update any distribution, response
+    headers policy or origin access control in the account. Distributions will
+    be limited by tag once the first deploy has shown how CloudFormation tags
+    them. Other CDK apps in the account keep their own
     bootstrap, untouched.
   - a **permissions boundary**. CloudFormation may create a role only with it
     attached, and it caps every role at what the site upload needs, so a deploy

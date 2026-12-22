@@ -2,15 +2,148 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>WhoAmIReally?</title>
+    <meta
+      name="description"
+      content="A party game for blind taste tests, run by a deadpan 1960s psychometric institute."
+    />
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
     />
-    <title>WhoAmIReally?</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="modulepreload" href="js/art.js" />
+    <link rel="modulepreload" href="js/engine.js" />
+    <link rel="modulepreload" href="js/storage.js" />
+    <script type="module" src="js/app.js"></script>
   </head>
   <body>
-    <p>The Institute for Palate Psychometrics is preparing its instruments.</p>
+    <div id="svgdefs" class="svgdefs"></div>
+    <header class="mast">
+      <div id="mcrest"></div>
+      <div>
+        <h1>WhoAmIReally?</h1>
+        <p>The Institute for Palate Psychometrics</p>
+      </div>
+    </header>
+    <nav>
+      <a href="#setup" data-v="setup">Setup</a>
+      <a href="#picks" data-v="picks">Picks</a>
+      <a href="#reveal" data-v="reveal">Reveal</a>
+    </nav>
+    <main>
+      <section id="v-setup" class="paper">
+        <h2>Form 7B: Registration of the evening</h2>
+        <p class="lead">
+          Fill this in before the guests arrive. Everything here stays secret until the reveal.
+        </p>
+        <label class="small" for="party">Name of the evening</label>
+        <input id="party" placeholder="The Christmas blind tasting" autocomplete="off" />
+
+        <h3>Subjects</h3>
+        <form id="addP" class="row">
+          <input
+            id="pname"
+            placeholder="Guest names, separated by commas"
+            autocomplete="off"
+            aria-label="Guest names"
+          /><button class="btn">Register</button>
+        </form>
+        <div class="chips" id="plist"></div>
+
+        <h3>Rounds</h3>
+        <p class="small">
+          Each round is one food with 3 or 4 blind samples. Tag each sample in secret; leave a tag
+          blank if it doesn't apply. A pair only counts in a round where samples sit on both sides
+          of it.
+        </p>
+        <div id="rlist"></div>
+        <form id="addR" class="row">
+          <input
+            id="rname"
+            placeholder="New round, like Honey"
+            autocomplete="off"
+            aria-label="New round name"
+          /><button class="btn">Add round</button>
+        </form>
+        <div class="presets" id="presets"></div>
+
+        <h3>The reveal</h3>
+        <div class="mode" id="mode" role="radiogroup" aria-label="Reveal style">
+          <label
+            ><input type="radio" name="mode" value="final" /><span
+              ><b>One final reveal</b>Nothing is shown until the end. The ceremony opens by
+              unmasking every round.</span
+            ></label
+          >
+          <label
+            ><input type="radio" name="mode" value="light" /><span
+              ><b>Light bulletins after each round</b>Unmask the samples and show who picked what,
+              then save the rest for the end.</span
+            ></label
+          >
+          <label
+            ><input type="radio" name="mode" value="full" /><span
+              ><b>Full bulletins after each round</b>Unmasking plus the Institute's remarks and a
+              running gauge of who is leaning which way.</span
+            ></label
+          >
+        </div>
+
+        <div class="panel">
+          <div class="row">
+            <button class="btn ghost" id="demo">Load the rehearsal party</button
+            ><button class="btn ghost" id="wipe">Start a new party</button>
+          </div>
+          <p class="small" id="sync">Changes are saved in this browser as you type.</p>
+          <h3>Backup</h3>
+          <p class="small">
+            The party is kept in this browser only. Save a backup file to move it to another device
+            or keep it safe, and load it back here.
+          </p>
+          <div class="row">
+            <button class="btn ghost" id="export">Save a backup file</button
+            ><button class="btn ghost" id="import">Load a backup file</button
+            ><input type="file" id="importfile" accept=".json,application/json" hidden />
+          </div>
+        </div>
+      </section>
+
+      <section id="v-picks" class="paper" hidden>
+        <h2>Record favourites</h2>
+        <p class="lead">
+          Choose a round, then tap each subject's favourite. Tap again to clear it.
+        </p>
+        <div class="rchips" id="rchips" role="group" aria-label="Rounds"></div>
+        <div id="sheet"></div>
+      </section>
+
+      <section id="v-reveal" class="paper" hidden>
+        <h2>The evening's programme</h2>
+        <p class="lead">
+          Put this on the big screen. Each tap of Continue moves the ceremony on; arrow keys and the
+          space bar work too.
+        </p>
+        <div id="programme"></div>
+      </section>
+    </main>
+
+    <div id="stage" hidden aria-live="polite"><div id="scene"></div></div>
+    <div id="sbar" hidden>
+      <button id="sback">Back</button><button id="snext">Continue</button
+      ><button id="sexit">Exit</button>
+    </div>
+    <div id="toast" hidden role="status">
+      <span id="tmsg"></span><button id="tundo">Undo</button>
+    </div>
+    <dialog id="dlg">
+      <p id="dmsg" class="mt0"></p>
+      <div class="row">
+        <button class="btn ghost" id="dno">Cancel</button><button class="btn" id="dyes">Yes</button>
+      </div>
+    </dialog>
   </body>
 </html>

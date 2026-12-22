@@ -12,6 +12,19 @@ rising sign, a soulmate and a nemesis, then awards for the room and a keepsake c
 The scoring is deterministic and runs entirely in the browser. There is no backend, no
 account and no tracking.
 
+## Running a party
+
+1. **Setup.** Name the evening, register the guests, add a round per food and tag each
+   sample in secret. Choose how the reveal works: one final ceremony, or bulletins after each
+   round. Everything saves in this browser as you type, so you can prepare days ahead.
+2. **Picks.** During the tasting, tap each guest's favourite for each round.
+3. **Reveal.** Put the programme on a big screen and tap Continue through the ceremony
+   (arrow keys and the space bar work too).
+
+**Backups.** The party lives in one browser. Use _Save a backup file_ on the setup screen to
+keep a copy or move it to another device, and _Load a backup file_ to bring it back.
+_Load the rehearsal party_ fills in six made-up guests and four rounds to try it out.
+
 ## Development
 
 You need Node.js 22 or later (CI uses the version in `.nvmrc`).
@@ -25,13 +38,21 @@ npm run format    # prettier
 npm run check     # everything CI runs, then a build
 ```
 
-There is no framework and no bundler: the browser loads the files in `site/` as they are.
+There is no framework and no bundler: the browser loads the ES modules in `site/js/` as
+they are.
 
 ```text
 site/             the website source, served as is
+  index.html      the single page
+  css/style.css   all styles (the CSP forbids inline styles, so there are none)
+  js/app.js       screens, the reveal ceremony and event handling
+  js/engine.js    scoring, types, awards and bulletin remarks (pure, no DOM)
+  js/art.js       the engraving library: every illustration is an SVG string
+  js/storage.js   saving to the browser and to backup files, with validation
+  fonts/          self-hosted fonts and their licences
 scripts/          build script, dev server and the Content-Security-Policy
 test/             unit tests and static CSP checks
-infra/            CloudFront hosting (its own package)
+infra/            CloudFront hosting (its own package; see infra/README.md)
 ```
 
 ## Building and deploying
@@ -51,4 +72,6 @@ serve `index.html`, `css/` and `js/` with a short cache lifetime.
 
 ## Licence
 
-Code is under the [MIT licence](LICENSE).
+Code is under the [MIT licence](LICENSE). The fonts are bundled under their own licences:
+IM Fell English and IM Fell English SC by Igino Marini under the SIL Open Font License 1.1,
+and Special Elite by Astigmatic under the Apache License 2.0 (see `site/fonts/`).

@@ -1,0 +1,735 @@
+/* The Institute's scoring engine. Reads only picks and secret tags, never the food itself.
+   Deterministic: the same party always produces the same results. */
+const LET = 'ABCDEFGHIJ';
+const PAIRS = [
+  { k: 'price', a: 'Posh', b: 'Peasant', la: 'P', lb: 'E', ta: 'Pricey', tb: 'Cheap', core: 1 },
+  {
+    k: 'nature',
+    a: 'Purist',
+    b: 'Synthetic',
+    la: 'R',
+    lb: 'Y',
+    ta: 'Natural',
+    tb: 'Artificial',
+    core: 1,
+  },
+  { k: 'bold', a: 'Bold', b: 'Mild', ta: 'Bold', tb: 'Mild' },
+  { k: 'local', a: 'Local', b: 'Exotic', ta: 'Local', tb: 'Exotic' },
+  { k: 'trad', a: 'Traditional', b: 'Modern', ta: 'Classic', tb: 'Modern' },
+  { k: 'fame', a: 'Famous', b: 'Obscure', ta: 'Famous', tb: 'Obscure' },
+];
+const PK = Object.fromEntries(PAIRS.map((p) => [p.k, p]));
+const MODS = ['bold', 'local', 'trad', 'fame'];
+const SIDE_EMBLEM = {
+  Bold: 'bold',
+  Mild: 'mild',
+  Local: 'local',
+  Exotic: 'exotic',
+  Traditional: 'trad',
+  Modern: 'modern',
+  Famous: 'famous',
+  Obscure: 'obscure',
+};
+
+function hash(s) {
+  let h = 2166136261;
+  for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return h >>> 0;
+}
+const pick = (arr, seed) => arr[hash(seed) % arr.length];
+const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+const clamp = (x, a = -1, b = 1) => Math.max(a, Math.min(b, x));
+const fill = (t, o) => t.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? '');
+const what = (r, s) => (s.what || '').trim() || `sample ${LET[r.samples.indexOf(s)]}`;
+const tag = (s, k) => (s.t && s.t[k]) | 0;
+const contrast = (r, k) => {
+  const v = r.samples.map((s) => tag(s, k));
+  return v.includes(1) && v.includes(-1);
+};
+const listNames = (a) =>
+  a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+
+/* ---------- 16 core types: [price][herd][nature][stability] ---------- */
+const TYPES = {
+  PSRD: [
+    'The Old-Money Purist',
+    'You prefer the real thing, the expensive thing, and the thing everyone else also preferred, every single time. You are what a country house would be if it could taste.',
+  ],
+  PSRX: [
+    'The Truffle Tourist',
+    'You have expensive, natural tastes and follow the crowd towards them, though your route is erratic. You would visit four vineyards in one afternoon and enjoy them all equally loudly.',
+  ],
+  PCRD: [
+    'The Insufferable Sommelier',
+    'You reliably choose the priciest, most natural option, and you reliably choose it alone. You were right, of course. You are always right. That is the problem.',
+  ],
+  PCRX: [
+    'The Truffle-Hunting Heretic',
+    'Blindfolded, you find the expensive item on the table, then disagree with everyone about it out of what can only be called principle. Your palate is a trust fund with a temper.',
+  ],
+  PSYD: [
+    'The Brunch Influencer',
+    'Expensive, a little artificial, and exactly what everyone else ordered. You do not eat food so much as endorse it.',
+  ],
+  PSYX: [
+    'The Champagne Peacock',
+    'You are drawn to things that are costly and glittering, whether or not they are real. The crowd adores you and you adore whatever is shiniest this minute.',
+  ],
+  PCYD: [
+    'The Molecular Gastronomist',
+    'You pay a premium for things that have been through a laboratory, and you are the only one who does. You call it vision. Everyone else calls it foam.',
+  ],
+  PCYX: [
+    'The Glitter Gourmand',
+    'You chase the expensive and the synthetic, alone and at random. Your palate is a magpie that has inherited money.',
+  ],
+  ESRD: [
+    'The Farmhouse Loyalist',
+    'You like honest, natural, inexpensive food, and so does everybody else, which suits you fine. You trust a farm shop more than a sommelier.',
+  ],
+  ESRX: [
+    'The Hedgerow Forager',
+    'You are drawn to the cheap and the natural, and you wander towards them with the crowd, eating berries off hedges as you go.',
+  ],
+  ECRD: [
+    'The Sourdough Separatist',
+    'Your choices are natural, affordable and unwaveringly your own. You have a starter culture older than some of the guests, and opinions to match.',
+  ],
+  ECRX: [
+    'The Feral Allotment Goat',
+    "You eat what is real, cheap and nearby, you disagree with everyone, and you do it unpredictably. You are the hedgerow's problem now.",
+  ],
+  ESYD: [
+    'The Vending-Machine Regular',
+    'You like the cheap, processed option and so does the room. You know the combination of every snack machine within a mile, and you are at peace.',
+  ],
+  ESYX: [
+    'The Service-Station Gourmet',
+    'Affordable, artificial and popular, chosen at random. Your palate was formed on motorways at two in the morning and it remembers.',
+  ],
+  ECYD: [
+    'The Processed-Cheese Purist',
+    'You consistently choose the cheapest, most artificial option, and you do it alone, with conviction. You are the only real person in the room.',
+  ],
+  ECYX: [
+    'The Midnight Bin Raccoon',
+    'Cheap, synthetic, contrary and chaotic. The Institute could not predict a single one of your choices and has decided to respect it.',
+  ],
+};
+const CREATURE = { PR: 'pig', PY: 'peacock', ER: 'goat', EY: 'raccoon' };
+const LETTER_NAME = {
+  P: 'Posh',
+  E: 'Peasant',
+  S: 'Sheep',
+  C: 'Contrarian',
+  R: 'Purist',
+  Y: 'Synthetic',
+  D: 'Steady',
+  X: 'Chaotic',
+};
+const LETTER_LINE = {
+  P: 'Locates money with the tongue alone.',
+  E: 'Will not be fooled by a fancy label.',
+  S: 'Tastes the room before tasting the food.',
+  C: 'Disagrees on principle, and has a principle for everything.',
+  R: 'Can detect a preservative at forty paces.',
+  Y: 'Finds the factory version more honest.',
+  D: 'Knows what they like, and likes it again.',
+  X: 'Unpredictable even to themselves.',
+};
+const ASC = {
+  Bold: 'Your palate rises in Bold. You reach for the loudest flavour in the room, then ask if there is anything louder. {ev}',
+  Mild: 'Your palate rises in Mild. You are drawn to the gentle, the soothing and the beige. You would rate a cushion highly. {ev}',
+  Local: 'Your palate rises in Local. You like food that could walk to your house. {ev}',
+  Exotic:
+    'Your palate rises in Exotic. Anything from further away than the nearest airport tastes better to you, even blindfolded. {ev}',
+  Traditional:
+    'Your palate rises in Traditional. If it was not good enough for your great-grandmother, it is not good enough for you. {ev}',
+  Modern:
+    'Your palate rises in Modern. You would happily eat something invented last Tuesday. {ev}',
+  Famous:
+    'Your palate rises in Famous. You can taste a household name through a blindfold, like a celebrity spotter of the tongue. {ev}',
+  Obscure:
+    'Your palate rises in Obscure. If anyone has heard of it, you have already moved on. {ev}',
+};
+const FAINT = 'The trace is faint, but the Institute is never wrong about these things.';
+const VERDICTS = [
+  'No further testing is required. The Institute has seen enough.',
+  'The subject is released into the community, with a warning.',
+  'Results are final, binding and entirely unscientific.',
+  'This dossier will self-destruct at the end of the evening. Please do not lick it.',
+  'The subject may now return to the cheese board, under supervision.',
+  'These findings have been peer reviewed by a raccoon.',
+  'The subject is to be kept away from buffets until further notice.',
+  'The Institute recommends a quiet sit-down and a plain cracker.',
+  "The subject's palate has been entered into the permanent collection.",
+  'Case closed. The spoon has been sent for analysis.',
+];
+
+/* ---------- analysis ---------- */
+function analyze(S) {
+  const P = S.players,
+    Rd = S.rounds,
+    seedBase = (S.party || '') + '|';
+  const pk = (p, r) => {
+    const sid = (S.picks[p] || {})[r.id];
+    return r.samples.find((s) => s.id === sid) || null;
+  };
+  const G = {};
+  for (const p of P) {
+    const rows = Rd.map((r) => ({ r, s: pk(p.id, r) })).filter((x) => x.s);
+    const pr = {};
+    for (const pair of PAIRS) {
+      const c = rows.filter((x) => contrast(x.r, pair.k) && tag(x.s, pair.k));
+      pr[pair.k] = {
+        n: c.length,
+        score: c.length ? avg(c.map((x) => tag(x.s, pair.k))) : 0,
+        rows: c,
+      };
+    }
+    const herd = [],
+      solo = [],
+      majority = [];
+    for (const x of rows) {
+      const others = P.filter((q) => q.id !== p.id && pk(q.id, x.r));
+      if (others.length < 1) continue;
+      const same = others.filter((q) => pk(q.id, x.r) === x.s);
+      const k = x.r.samples.length;
+      herd.push(same.length / others.length - 1 / k);
+      if (others.length >= 2 && !same.length) solo.push(x);
+      if (same.length >= 1 && (same.length + 1) / (others.length + 1) > 0.5)
+        majority.push({ ...x, k: same.length });
+    }
+    const pos = {};
+    rows.forEach((x) => {
+      const l = LET[x.r.samples.indexOf(x.s)];
+      pos[l] = (pos[l] || 0) + 1;
+    });
+    const fav =
+      Object.entries(pos).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0] || null;
+    let cw = 0,
+      cs = 0;
+    for (const pair of PAIRS) {
+      const v = pr[pair.k];
+      if (v.n >= 2) {
+        cw += v.n;
+        cs += Math.abs(v.score) * v.n;
+      }
+    }
+    let cons = null;
+    if (cw) cons = cs / cw;
+    else if (rows.length >= 2) {
+      const k = avg(rows.map((x) => x.r.samples.length));
+      cons = clamp((fav[1] / rows.length - 1 / k) / (1 - 1 / k), 0, 1);
+    }
+    G[p.id] = {
+      p,
+      rows,
+      pr,
+      herd: { n: herd.length, score: herd.length ? clamp(avg(herd) * 2) : 0 },
+      solo,
+      majority,
+      fav,
+      cons,
+    };
+  }
+  const X = Object.values(G).filter((g) => g.rows.length);
+  for (const g of X) {
+    const seed = seedBase + g.p.name;
+    const axis = (score, n, a, b, k) => {
+      if (!n || score === 0)
+        return { l: hash(seed + k) % 2 ? a : b, guess: !n, tie: !!n, score, n };
+      return { l: score > 0 ? a : b, score, n };
+    };
+    g.ax = [
+      axis(g.pr.price.score, g.pr.price.n, 'P', 'E', 'p'),
+      axis(g.herd.score, g.herd.n, 'S', 'C', 'h'),
+      axis(g.pr.nature.score, g.pr.nature.n, 'R', 'Y', 'n'),
+      g.cons === null
+        ? { l: hash(seed + 'c') % 2 ? 'D' : 'X', guess: true, score: 0, n: 0 }
+        : { l: g.cons >= 0.5 ? 'D' : 'X', score: (g.cons - 0.5) * 2, n: g.rows.length },
+    ];
+    g.code = g.ax.map((a) => a.l).join('');
+    const T = TYPES[g.code];
+    g.type = T[0];
+    g.typeText = T[1];
+    g.creature = CREATURE[g.code[0] + g.code[2]];
+    g.flip = g.code[1] === 'C';
+    g.chaos = g.code[3] === 'X';
+    const STAT = ['POSH', 'HERD', 'PURITY', 'ORDER'];
+    g.stats = g.ax.map((a, i) => {
+      const v = Math.round(10.5 + a.score * 7.5),
+        st = Math.max(3, Math.min(18, v));
+      return {
+        name: STAT[i],
+        value: st,
+        mod: Math.floor((st - 10) / 2),
+        guess: a.guess,
+        label: LETTER_NAME[a.l],
+      };
+    });
+    // modifier candidates
+    const cand = [];
+    for (const k of MODS) {
+      const v = g.pr[k];
+      if (v.n && v.score) {
+        const side = v.score > 0 ? PK[k].a : PK[k].b;
+        cand.push({ k, side, str: (Math.abs(v.score) * Math.min(v.n, 3)) / 3, v });
+      }
+    }
+    cand.sort((a, b) => b.str - a.str || hash(seed + a.side) - hash(seed + b.side));
+    const rest = Object.keys(SIDE_EMBLEM)
+      .filter((s) => !cand.some((c) => c.side === s))
+      .sort((a, b) => hash(seed + a) - hash(seed + b))
+      .map((side) => ({ k: MODS.find((k) => PK[k].a === side || PK[k].b === side), side, str: 0 }));
+    g.cand = [...cand, ...rest];
+  }
+  // uniqueness: strongest signals claim first; nobody shares type plus ascendant
+  const used = {};
+  [...X]
+    .sort(
+      (a, b) => (b.cand[0]?.str || 0) - (a.cand[0]?.str || 0) || a.p.name.localeCompare(b.p.name),
+    )
+    .forEach((g) => {
+      let c = g.cand.find((c) => !used[g.code + c.side]),
+        deg = 1;
+      if (!c) {
+        c = g.cand[0];
+        while (used[g.code + c.side + '#' + deg]) deg++;
+        used[g.code + c.side + '#' + deg] = 1;
+      }
+      used[g.code + c.side] = 1;
+      g.asc = { ...c, degree: deg };
+      g.ascText = fill(ASC[c.side], { ev: c.str ? modEvidence(g, c) : FAINT });
+      if (deg > 1)
+        g.ascText += ` Indeed, a ${['', 'second', 'third', 'fourth', 'fifth'][deg] || 'further'}-degree ${c.side} ascendant, which is rare.`;
+    });
+  // relationships
+  for (const g of X) {
+    let best = null,
+      worst = null;
+    for (const h of X) {
+      if (h === g) continue;
+      const sh = Rd.filter((r) => pk(g.p.id, r) && pk(h.p.id, r));
+      if (!sh.length) continue;
+      const ag = sh.filter((r) => pk(g.p.id, r) === pk(h.p.id, r)).length,
+        o = { g: h, ag, n: sh.length, f: ag / sh.length, t: hash(g.p.name + h.p.name) };
+      if (!best || o.f > best.f || (o.f === best.f && o.t < best.t)) best = o;
+      if (!worst || o.f < worst.f || (o.f === worst.f && o.t < worst.t)) worst = o;
+    }
+    g.mate = best;
+    g.foe = worst && best && worst.g !== best.g ? worst : null;
+  }
+  const vo = hash(seedBase);
+  [...X]
+    .sort((a, b) => a.p.name.localeCompare(b.p.name))
+    .forEach((g, i) => (g.verdict = VERDICTS[(vo + i) % VERDICTS.length]));
+  for (const g of X) {
+    g.evidence = evidence(g, seedBase);
+    g.lines = g.code.split('').map((l) => LETTER_LINE[l]);
+  }
+  return { G, X, awards: awards(X), pk };
+}
+function modEvidence(g, c) {
+  const x = c.v.rows.find((x) => tag(x.s, c.k) === (c.side === PK[c.k].a ? 1 : -1));
+  if (!x) return FAINT;
+  return `In ${x.r.name}, you chose ${what(x.r, x.s)}${c.v.n > 1 ? `, and ${c.v.n > 2 ? 'the pattern held' : 'did so again elsewhere'}` : ''}.`;
+}
+function evidence(g, seed) {
+  const out = [],
+    S = seed + g.p.name;
+  const pr = g.pr.price.rows,
+    nr = g.pr.nature.rows;
+  const hi = pr.filter((x) => tag(x.s, 'price') > 0),
+    lo = pr.filter((x) => tag(x.s, 'price') < 0);
+  if (g.code[0] === 'P' && hi.length) {
+    const x = pick(hi, S + 1);
+    out.push(
+      `In ${x.r.name}, located ${what(x.r, x.s)}, the priciest on the table, without looking.`,
+    );
+  }
+  if (g.code[0] === 'E' && lo.length) {
+    const x = pick(lo, S + 2),
+      o = x.r.samples.find((s) => tag(s, 'price') > 0);
+    out.push(`In ${x.r.name}, passed over ${what(x.r, o)} for ${what(x.r, x.s)}.`);
+  }
+  if (g.solo.length) {
+    const x = pick(g.solo, S + 3);
+    out.push(`The only subject to choose ${what(x.r, x.s)} in ${x.r.name}.`);
+  } else if (g.majority.length) {
+    const x = pick(g.majority, S + 4);
+    out.push(`Agreed with ${x.k} other${x.k > 1 ? 's' : ''} on ${x.r.name}, as is customary.`);
+  }
+  const nat = nr.filter((x) => tag(x.s, 'nature') > 0),
+    art = nr.filter((x) => tag(x.s, 'nature') < 0);
+  if (g.code[2] === 'Y' && art.length) {
+    const x = pick(art, S + 5),
+      o = x.r.samples.find((s) => tag(s, 'nature') > 0);
+    out.push(
+      `Preferred ${what(x.r, x.s)} to ${what(x.r, o)}. The Institute has notified the authorities.`,
+    );
+  }
+  if (g.code[2] === 'R' && nat.length) {
+    const x = pick(nat, S + 6);
+    out.push(
+      `Chose ${what(x.r, x.s)} in ${x.r.name}, and would like everyone to know it was the real thing.`,
+    );
+  }
+  if (g.fav && g.fav[1] > 1 && out.length < 3)
+    out.push(`Chose sample ${g.fav[0]} in ${g.fav[1]} of ${g.rows.length} rounds.`);
+  if (!out.length && g.rows.length) {
+    const x = g.rows[0];
+    out.push(`In ${x.r.name}, chose ${what(x.r, x.s)}.`);
+  }
+  return out.slice(0, 3);
+}
+function awards(X) {
+  const A = [],
+    by = (f, ok) => {
+      const c = X.filter(ok);
+      return c.length ? c.reduce((a, b) => (f(b) > f(a) ? b : a)) : null;
+    };
+  const add = (t, g, why, em) => g && A.push({ title: t, g, why: why(g), em });
+  add(
+    'Champagne Taste',
+    by(
+      (g) => g.pr.price.score + g.pr.price.n / 100,
+      (g) => g.pr.price.score > 0,
+    ),
+    (g) =>
+      `chose the pricier sample ${g.pr.price.rows.filter((x) => tag(x.s, 'price') > 0).length} of ${g.pr.price.n} times`,
+    'famous',
+  );
+  add(
+    'Bargain Hunter',
+    by(
+      (g) => -g.pr.price.score + g.pr.price.n / 100,
+      (g) => g.pr.price.score < 0,
+    ),
+    (g) =>
+      `chose the cheaper sample ${g.pr.price.rows.filter((x) => tag(x.s, 'price') < 0).length} of ${g.pr.price.n} times`,
+    'local',
+  );
+  add(
+    'The Purest Palate',
+    by(
+      (g) => g.pr.nature.score,
+      (g) => g.pr.nature.score > 0,
+    ),
+    (g) =>
+      `chose the natural sample ${g.pr.nature.rows.filter((x) => tag(x.s, 'nature') > 0).length} of ${g.pr.nature.n} times`,
+    'trad',
+  );
+  add(
+    'Synthetic Sweetheart',
+    by(
+      (g) => -g.pr.nature.score,
+      (g) => g.pr.nature.score < 0,
+    ),
+    (g) =>
+      `chose the artificial sample ${g.pr.nature.rows.filter((x) => tag(x.s, 'nature') < 0).length} of ${g.pr.nature.n} times`,
+    'modern',
+  );
+  add(
+    'Voice of the People',
+    by(
+      (g) => g.majority.length + g.herd.score,
+      (g) => g.majority.length > 0,
+    ),
+    (g) => `sided with the majority ${g.majority.length} time${g.majority.length > 1 ? 's' : ''}`,
+    'mild',
+  );
+  add(
+    'Lone Wolf',
+    by(
+      (g) => g.solo.length,
+      (g) => g.solo.length > 0,
+    ),
+    (g) => `the only fan of a sample ${g.solo.length} time${g.solo.length > 1 ? 's' : ''}`,
+    'obscure',
+  );
+  add(
+    'Creature of Habit',
+    by(
+      (g) => g.cons,
+      (g) => g.cons !== null && g.cons >= 0.5,
+    ),
+    () => 'the most consistent palate in the room',
+    'trad',
+  );
+  add(
+    'Agent of Chaos',
+    by(
+      (g) => -g.cons,
+      (g) => g.cons !== null && g.cons < 0.5,
+    ),
+    () => 'the least predictable palate in the room',
+    'bold',
+  );
+  return A;
+}
+
+/* ---------- per-round bulletins: remarks are pattern-triggered and never repeat in a party ---------- */
+const REMARKS = [
+  [
+    'unanimous',
+    (r) => r.unan,
+    'Every subject chose {fav}. The Institute suspects collusion and has separated the guests.',
+  ],
+  [
+    'unanimous2',
+    (r) => r.unan,
+    'A unanimous verdict for {fav}. Democracy has never tasted so dull.',
+  ],
+  ['split', (r) => r.split, 'A perfect split. The room is divided and the Institute is delighted.'],
+  ['tie', (r) => r.tie, 'A dead heat between {tied}. The Institute declines to intervene.'],
+  ['tie2', (r) => r.tie, '{tied} finished level. All parties have been asked to leave quietly.'],
+  [
+    'tie3',
+    (r) => r.tie,
+    'Honours even between {tied}. The Institute will toss a coin later, in private.',
+  ],
+  [
+    'tie4',
+    (r) => r.tie,
+    'No clear winner. The subjects have been asked to think about what they have done.',
+  ],
+  [
+    'favPricey',
+    (r) => r.favT.price > 0,
+    '{favN} of {n} subjects chose {fav}, the priciest on the table, while blindfolded. The Institute is not surprised. The Institute is never surprised.',
+  ],
+  ['favPricey2', (r) => r.favT.price > 0, 'Money talks, and tonight it said {fav}.'],
+  [
+    'favCheap',
+    (r) => r.favT.price < 0,
+    'The crowd favourite was {fav}, the cheapest on the table. Money, it seems, cannot buy taste.',
+  ],
+  [
+    'favCheap2',
+    (r) => r.favT.price < 0,
+    '{fav} won, and it cost the least. Somewhere, a sommelier weeps.',
+  ],
+  [
+    'favArt',
+    (r) => r.favT.nature < 0,
+    '{fav}, which is not entirely natural, won {favN} heart{favS}. Nobody is to tell the farmers.',
+  ],
+  [
+    'favNat',
+    (r) => r.favT.nature > 0,
+    'The real thing, {fav}, carried the room. The Institute is cautiously proud.',
+  ],
+  ['favBold', (r) => r.favT.bold > 0, 'The boldest sample, {fav}, won. This is a loud room.'],
+  [
+    'favMild',
+    (r) => r.favT.bold < 0,
+    'The mildest sample, {fav}, won. This room would like a nice sit down.',
+  ],
+  [
+    'favExotic',
+    (r) => r.favT.local < 0,
+    'The well-travelled {fav} won. Passports may be inspected on the way out.',
+  ],
+  [
+    'favLocal',
+    (r) => r.favT.local > 0,
+    '{fav}, the local option, won. It is very pleased and would like to tell its mum.',
+  ],
+  [
+    'favModern',
+    (r) => r.favT.trad < 0,
+    'The modern upstart {fav} beat the old guard. Grandmothers everywhere felt a chill.',
+  ],
+  [
+    'favTrad',
+    (r) => r.favT.trad > 0,
+    'Tradition prevails: {fav} won, as it has done since roughly 1740.',
+  ],
+  [
+    'favObscure',
+    (r) => r.favT.fame < 0,
+    '{fav}, which nobody has heard of, won. The Institute had not heard of it either.',
+  ],
+  [
+    'favFamous',
+    (r) => r.favT.fame > 0,
+    '{fav}, a household name, won. Fame, it turns out, can be tasted.',
+  ],
+  ['solo', (r) => r.solo.length === 1, '{solo} alone chose {soloS}. A file has been opened.'],
+  [
+    'solo2',
+    (r) => r.solo.length === 1,
+    '{solo} stood alone with {soloS}. The Institute admires the courage, if not the palate.',
+  ],
+  [
+    'solos',
+    (r) => r.solo.length >= 2,
+    '{solo} each stood alone this round. A support group is being arranged.',
+  ],
+  [
+    'nobody',
+    (r) => r.zero.length >= 1,
+    'Nobody chose {zero}. {zeroIt} been informed, and {zeroIs} taking it well.',
+  ],
+  [
+    'nobody2',
+    (r) => r.zero.length >= 1,
+    '{zero} received no votes at all. {zeroWill} be retired to the kitchen.',
+  ],
+  [
+    'cheapNone',
+    (r) => r.cheapZero,
+    'Not one subject chose the cheapest sample, {cheap}. Standards are being maintained.',
+  ],
+  [
+    'priceyNone',
+    (r) => r.priceyZero,
+    'Not one subject chose the priciest sample, {pricey}. The host would like a word.',
+  ],
+  [
+    'landslide',
+    (r) => r.land,
+    '{fav} won by a landslide. The other samples are considering a recount.',
+  ],
+  [
+    'generic',
+    () => 1,
+    '{fav} carried the room with {favN} vote{favS}. Opinions were held, some of them strongly.',
+  ],
+  ['generic2', () => 1, 'The subjects have spoken, mostly about {fav}.'],
+  ['generic3', () => 1, '{fav} prevailed. The Institute has updated its files accordingly.'],
+  ['generic4', () => 1, '{fav} took the round. The other samples have been offered counselling.'],
+];
+function bulletins(S) {
+  const used = new Set(),
+    out = [],
+    pk = (p, r) => (S.picks[p] || {})[r.id];
+  let ri = 0;
+  for (const r of S.rounds) {
+    ri++;
+    const voters = S.players.filter((p) => r.samples.some((s) => s.id === pk(p.id, r)));
+    const votes = r.samples.map((s) => ({
+      s,
+      l: LET[r.samples.indexOf(s)],
+      what: what(r, s),
+      who: voters.filter((p) => pk(p.id, r) === s.id).map((p) => p.name),
+    }));
+    const n = voters.length;
+    if (!n) {
+      out.push({ r, ri, votes, n, remarks: [], fav: null });
+      continue;
+    }
+    const mx = Math.max(...votes.map((v) => v.who.length)),
+      top = votes.filter((v) => v.who.length === mx);
+    const fav = top.length === 1 ? top[0] : null;
+    const tg = (k) => (fav ? tag(fav.s, k) : 0);
+    const cheap = votes.filter((v) => tag(v.s, 'price') < 0),
+      pricey = votes.filter((v) => tag(v.s, 'price') > 0);
+    const ctx = {
+      unan: mx === n && n >= 2,
+      split:
+        votes.filter((v) => v.who.length).length === r.samples.length &&
+        new Set(votes.map((v) => v.who.length)).size === 1 &&
+        n >= 2,
+      tie: top.length > 1 && mx > 0,
+      favT: {
+        price: tg('price'),
+        nature: tg('nature'),
+        bold: tg('bold'),
+        local: tg('local'),
+        trad: tg('trad'),
+        fame: tg('fame'),
+      },
+      solo: n >= 3 ? votes.filter((v) => v.who.length === 1) : [],
+      zero: votes.filter((v) => !v.who.length),
+      cheapZero: cheap.length && pricey.length && cheap.every((v) => !v.who.length) && n >= 2,
+      priceyZero: pricey.length && cheap.length && pricey.every((v) => !v.who.length) && n >= 2,
+      land: fav && n >= 4 && mx / n >= 0.7 && mx < n,
+    };
+    const slots = {
+      fav: fav ? fav.what : '',
+      favN: mx,
+      favS: mx > 1 ? 's' : '',
+      n,
+      tied: listNames(top.map((v) => v.what)),
+      solo: listNames(ctx.solo.map((v) => v.who[0])),
+      soloS: ctx.solo[0]?.what || '',
+      zero: listNames(ctx.zero.map((v) => v.what)),
+      zeroIt: ctx.zero.length > 1 ? 'They have' : 'It has',
+      zeroIs: ctx.zero.length > 1 ? 'are' : 'is',
+      zeroWill: ctx.zero.length > 1 ? 'They will' : 'It will',
+      cheap: listNames(cheap.map((v) => v.what)),
+      pricey: listNames(pricey.map((v) => v.what)),
+    };
+    const needFav = new Set([
+      'unanimous',
+      'unanimous2',
+      'landslide',
+      'generic',
+      'generic2',
+      'generic3',
+      'generic4',
+    ]);
+    const grp = (id) =>
+      /^fav/.test(id) ? 'favtag' : /^generic/.test(id) ? 'generic' : id.replace(/\d$/, '');
+    const rem = [];
+    for (const [id, test, txt] of REMARKS) {
+      if (rem.length >= 3) break;
+      if (used.has(id)) continue;
+      if (id.startsWith('fav') || needFav.has(id)) {
+        if (!fav) continue;
+      }
+      if (/^generic/.test(id) && rem.length) continue;
+      if (!test(ctx)) continue;
+      if (rem.some((x) => x.group === grp(id))) continue;
+      used.add(id);
+      rem.push({ id, group: grp(id), text: fill(txt, slots) });
+    }
+    if (!rem.length)
+      rem.push({
+        text: fav
+          ? `${fav.what} took the round.`
+          : 'The room could not agree. The Institute notes this without comment.',
+      });
+    out.push({ r, ri, votes, n, fav, remarks: rem.map((x) => x.text) });
+  }
+  return out;
+}
+/* running reading for the bulletin dial: the first core axis that has data by this round */
+function running(S, uptoIndex) {
+  const sub = { ...S, rounds: S.rounds.slice(0, uptoIndex + 1) };
+  const A = analyze(sub);
+  const axes = [
+    ['price', 'Peasant', 'Posh', 'Snob-o-meter'],
+    ['nature', 'Synthetic', 'Purist', 'Purity gauge'],
+  ];
+  for (const [k, l, r, t] of axes) {
+    const pins = A.X.filter((g) => g.pr[k].n).map((g) => ({
+      name: g.p.name,
+      value: (g.pr[k].score + 1) / 2,
+    }));
+    if (pins.length) return { left: l, right: r, title: t, pins };
+  }
+  const pins = A.X.filter((g) => g.herd.n).map((g) => ({
+    name: g.p.name,
+    value: (g.herd.score + 1) / 2,
+  }));
+  return pins.length ? { left: 'Contrarian', right: 'Sheep', title: 'Herd instinct', pins } : null;
+}
+const coverage = (r) => PAIRS.filter((p) => contrast(r, p.k)).map((p) => p.a + '/' + p.b);
+
+export {
+  PAIRS,
+  LET,
+  SIDE_EMBLEM,
+  TYPES,
+  LETTER_NAME,
+  analyze,
+  bulletins,
+  running,
+  coverage,
+  what,
+  tag,
+  hash,
+};

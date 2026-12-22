@@ -43,11 +43,12 @@ createServer(async (req, res) => {
       return;
     }
     const file = await resolve(new URL(req.url, 'http://localhost').pathname);
-    if (!file) {
+    // a missing file, or a directory without index.html
+    const body = file && (await readFile(file).catch(() => null));
+    if (!body) {
       res.writeHead(404, { ...HEADERS, 'Content-Type': 'text/plain' }).end('Not found');
       return;
     }
-    const body = await readFile(file);
     res.writeHead(200, {
       ...HEADERS,
       'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',

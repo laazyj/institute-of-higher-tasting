@@ -172,6 +172,41 @@ test('every keepsake reads differently, however many guests share a palate', () 
   }
 });
 
+test('overflowing guests spread over the sides, keeping degrees low', () => {
+  const picks = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`Twin ${i}`, 'aaa']));
+  const A = analyze(party(PRICE_NATURE, picks));
+  assert.equal(Math.max(...A.X.map((g) => g.asc.degree)), 5);
+});
+
+test('results do not depend on the order guests were registered in', () => {
+  const p = randomParty(11, 9, 5);
+  const shuffled = { ...p, players: [...p.players].reverse() };
+  const view = (A) =>
+    Object.fromEntries(A.X.map((g) => [g.p.name, [g.code, g.ascLabel, g.verdict]]));
+  assert.deepEqual(view(analyze(shuffled)), view(analyze(p)));
+});
+
+test('edge cases: one guest, no tags, duplicate names, a full-size party', () => {
+  const solo = analyze(party(PRICE_NATURE, { Ana: 'abc' }));
+  assert.equal(solo.X.length, 1);
+  assert.equal(solo.X[0].mate, null);
+  assert.equal(solo.X[0].foe, null);
+  const untagged = [
+    ['Bread', [{}, {}, {}]],
+    ['Tea', [{}, {}]],
+  ];
+  const plain = analyze(party(untagged, { Ana: 'ab', Tom: 'ba', Jun: 'aa' }));
+  assert.equal(plain.X.length, 3);
+  assert.ok(plain.X.every((g) => g.ascText.length > 0));
+  const S = party(PRICE_NATURE, { Ana: 'aaa', Tom: 'bbb' });
+  S.players[1].name = 'Ana';
+  assert.equal(analyze(S).X.length, 2);
+  const big = randomParty(5, 40, 24);
+  const B = analyze(big);
+  assert.equal(B.X.length, big.players.filter((p) => Object.keys(big.picks[p.id]).length).length);
+  assert.equal(bulletins(big).length, 24);
+});
+
 test('degrees are spelled out to twentieth, then written in figures', () => {
   assert.equal(ordinal(2), 'Second');
   assert.equal(ordinal(20), 'Twentieth');

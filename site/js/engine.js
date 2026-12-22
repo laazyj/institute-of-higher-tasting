@@ -37,6 +37,8 @@ function hash(s) {
   return h >>> 0;
 }
 const pick = (arr, seed) => arr[hash(seed) % arr.length];
+/* plain code-point order, so a party gives the same results on every device and locale */
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 const clamp = (x, a = -1, b = 1) => Math.max(a, Math.min(b, x));
 const fill = (t, o) => t.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? '');
@@ -216,8 +218,7 @@ function analyze(S) {
       const l = LET[x.r.samples.indexOf(x.s)];
       pos[l] = (pos[l] || 0) + 1;
     });
-    const fav =
-      Object.entries(pos).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0] || null;
+    const fav = Object.entries(pos).sort((a, b) => b[1] - a[1] || cmp(a[0], b[0]))[0] || null;
     let cw = 0,
       cs = 0;
     for (const pair of PAIRS) {
@@ -298,12 +299,12 @@ function analyze(S) {
   // uniqueness: strongest signals claim first; nobody shares type plus ascendant
   const used = {};
   [...X]
-    .sort(
-      (a, b) => (b.cand[0]?.str || 0) - (a.cand[0]?.str || 0) || a.p.name.localeCompare(b.p.name),
-    )
+    .sort((a, b) => (b.cand[0]?.str || 0) - (a.cand[0]?.str || 0) || cmp(a.p.name, b.p.name))
     .forEach((g) => {
-      // each type plus side counts its holders: a second holder gets a second-degree ascendant
-      const c = g.cand.find((c) => !used[g.code + c.side]) || g.cand[0];
+      // each type plus side counts its holders: a second holder gets a second-degree ascendant.
+      // Once every side of a type is taken, the least-held side keeps the degrees low.
+      const held = (c) => used[g.code + c.side] || 0;
+      const c = g.cand.reduce((best, c) => (held(c) < held(best) ? c : best));
       const deg = (used[g.code + c.side] = (used[g.code + c.side] || 0) + 1);
       g.asc = { ...c, degree: deg };
       // the label tells apart every guest of the same type, on the dossier and the keepsake
@@ -330,7 +331,7 @@ function analyze(S) {
   }
   const vo = hash(seedBase);
   [...X]
-    .sort((a, b) => a.p.name.localeCompare(b.p.name))
+    .sort((a, b) => cmp(a.p.name, b.p.name))
     .forEach((g, i) => (g.verdict = VERDICTS[(vo + i) % VERDICTS.length]));
   for (const g of X) {
     g.evidence = evidence(g, seedBase);

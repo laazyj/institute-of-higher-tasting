@@ -291,14 +291,9 @@ function analyze(S) {
       (a, b) => (b.cand[0]?.str || 0) - (a.cand[0]?.str || 0) || a.p.name.localeCompare(b.p.name),
     )
     .forEach((g) => {
-      let c = g.cand.find((c) => !used[g.code + c.side]),
-        deg = 1;
-      if (!c) {
-        c = g.cand[0];
-        while (used[g.code + c.side + '#' + deg]) deg++;
-        used[g.code + c.side + '#' + deg] = 1;
-      }
-      used[g.code + c.side] = 1;
+      // each type plus side counts its holders: a second holder gets a second-degree ascendant
+      const c = g.cand.find((c) => !used[g.code + c.side]) || g.cand[0];
+      const deg = (used[g.code + c.side] = (used[g.code + c.side] || 0) + 1);
       g.asc = { ...c, degree: deg };
       g.ascText = fill(ASC[c.side], { ev: c.str ? modEvidence(g, c) : FAINT });
       if (deg > 1)
@@ -600,6 +595,21 @@ const REMARKS = [
   ['generic2', () => 1, 'The subjects have spoken, mostly about {fav}.'],
   ['generic3', () => 1, '{fav} prevailed. The Institute has updated its files accordingly.'],
   ['generic4', () => 1, '{fav} took the round. The other samples have been offered counselling.'],
+  [
+    'deadlock',
+    (r) => !r.fav,
+    'The room could not agree. The Institute notes this without comment.',
+  ],
+  [
+    'deadlock2',
+    (r) => !r.fav,
+    'No sample could command a majority. The Institute blames the cutlery.',
+  ],
+  [
+    'deadlock3',
+    (r) => !r.fav,
+    'Deadlock. The samples have been placed in separate rooms until they can agree.',
+  ],
 ];
 function bulletins(S) {
   const used = new Set(),
@@ -627,6 +637,7 @@ function bulletins(S) {
     const cheap = votes.filter((v) => tag(v.s, 'price') < 0),
       pricey = votes.filter((v) => tag(v.s, 'price') > 0);
     const ctx = {
+      fav,
       unan: mx === n && n >= 2,
       split:
         votes.filter((v) => v.who.length).length === r.samples.length &&
@@ -671,8 +682,8 @@ function bulletins(S) {
       'generic3',
       'generic4',
     ]);
-    const grp = (id) =>
-      /^fav/.test(id) ? 'favtag' : /^generic/.test(id) ? 'generic' : id.replace(/\d$/, '');
+    const grp = (id) => (/^fav/.test(id) ? 'favtag' : id.replace(/\d$/, ''));
+    const lastResort = (id) => /^(generic|deadlock)/.test(id);
     const rem = [];
     for (const [id, test, txt] of REMARKS) {
       if (rem.length >= 3) break;
@@ -680,17 +691,18 @@ function bulletins(S) {
       if (id.startsWith('fav') || needFav.has(id)) {
         if (!fav) continue;
       }
-      if (/^generic/.test(id) && rem.length) continue;
+      if (lastResort(id) && rem.length) continue;
       if (!test(ctx)) continue;
       if (rem.some((x) => x.group === grp(id))) continue;
       used.add(id);
       rem.push({ id, group: grp(id), text: fill(txt, slots) });
     }
+    // every pooled remark is spent: the round number keeps this one unique within the party
     if (!rem.length)
       rem.push({
         text: fav
-          ? `${fav.what} took the round.`
-          : 'The room could not agree. The Institute notes this without comment.',
+          ? `${fav.what} took round ${ri}. The Institute has nothing further to add.`
+          : `Round ${ri} ended without agreement. The Institute has run out of remarks and is issuing a strongly worded silence.`,
       });
     out.push({ r, ri, votes, n, fav, remarks: rem.map((x) => x.text) });
   }

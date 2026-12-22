@@ -404,7 +404,7 @@ function keepsake(g, i) {
   return `<div class="keep"><div class="kt"><span>Certified subject</span><span>Case ${caseNo(i)}</span></div>
    <div class="kn">${esc(g.p.name)}</div><div class="kc">${g.code}</div><div class="ky">${esc(g.type)}</div>
    <div class="kp">${plateFor(g, i, true)}</div>
-   <div class="ka">${ART.emblem(ENGINE.SIDE_EMBLEM[g.asc.side], 30)}${esc(g.asc.side)} ascendant</div>
+   <div class="ka">${ART.emblem(ENGINE.SIDE_EMBLEM[g.asc.side], 30)}${esc(g.ascLabel)}</div>
    <div class="ks">${g.stats.map((s) => `<div>${s.name}<b>${s.value}</b>${s.mod >= 0 ? '+' : ''}${s.mod}</div>`).join('')}</div>
    <div class="kf">${g.mate ? `Soulmate: ${esc(g.mate.g.p.name)} · ` : ''}${esc(S.party || 'The Institute for Palate Psychometrics')}</div></div>`;
 }
@@ -447,7 +447,7 @@ function dossierScene(g, i) {
      <div class="statblock"><div class="sh">${esc(g.type)} · ${g.code}</div><div class="stats">${g.stats.map((s) => `<div><span class="lab">${esc(s.label)}</span><span class="v">${s.value}</span><span class="m">${s.mod >= 0 ? '+' : ''}${s.mod}</span><span class="n">${s.name}${s.guess ? '*' : ''}</span></div>`).join('')}</div></div>
      ${g.stats.some((s) => s.guess) ? '<p class="small">* Untested tonight. The Institute filled this in by instinct.</p>' : ''}
      <h4 class="mt16">Traits</h4><ul class="traits">${g.lines.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-     <div class="asc">${ART.emblem(ENGINE.SIDE_EMBLEM[g.asc.side])}<div><b>${esc(g.asc.side)} ascendant</b><span class="small">Secondary finding</span></div></div>
+     <div class="asc">${ART.emblem(ENGINE.SIDE_EMBLEM[g.asc.side])}<div><b>${esc(g.ascLabel)}</b><span class="small">Secondary finding</span></div></div>
      <p class="typed" data-t="${esc(g.ascText)}"></p></div>
      <figure class="cran flush">${ART.cranium(cran)}<figcaption class="cap">Cranial survey. The darker the region, the more pronounced the bump.</figcaption></figure></div></article>`,
       `<article class="sheet paper dos">${letterhead(`Evidence: ${name}`)}<div class="dgrid two"><div>

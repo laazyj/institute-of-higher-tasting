@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { analyze, bulletins, coverage, PAIRS, running, TYPES } from '../site/js/engine.js';
+import { analyze, bulletins, coverage, ordinal, PAIRS, running, TYPES } from '../site/js/engine.js';
 
 /* ---------- a small builder for parties ----------
    rounds: [['Honey', [{price: 1}, {price: -1}, {}]], ...] gives samples a, b, c tagged as listed.
@@ -162,6 +162,29 @@ test('more twins than ascendants roll over into second-degree ascendants', () =>
   const second = A.X.filter((g) => g.asc.degree > 1);
   assert.ok(second.length >= 12);
   assert.ok(second.every((g) => g.ascText.includes('-degree')));
+});
+
+test('every keepsake reads differently, however many guests share a palate', () => {
+  for (const n of [9, 40, 200]) {
+    const picks = Object.fromEntries(Array.from({ length: n }, (_, i) => [`Twin ${i}`, 'aaa']));
+    const A = analyze(party(PRICE_NATURE, picks));
+    assert.equal(new Set(A.X.map((g) => `${g.code} ${g.ascLabel}`)).size, n, `${n} twins`);
+  }
+});
+
+test('degrees are spelled out to twentieth, then written in figures', () => {
+  assert.equal(ordinal(2), 'Second');
+  assert.equal(ordinal(20), 'Twentieth');
+  assert.deepEqual([21, 22, 23, 24, 111, 112, 113, 101].map(ordinal), [
+    '21st',
+    '22nd',
+    '23rd',
+    '24th',
+    '111th',
+    '112th',
+    '113th',
+    '101st',
+  ]);
 });
 
 test('no two guests share type plus ascendant in random parties', () => {

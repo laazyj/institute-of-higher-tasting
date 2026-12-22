@@ -46,6 +46,17 @@ const contrast = (r, k) => {
   const v = r.samples.map((s) => tag(s, k));
   return v.includes(1) && v.includes(-1);
 };
+const ORDINALS =
+  'first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth'.split(
+    ' ',
+  );
+/* ordinal(2) is 'Second'; past twenty it falls back to figures: '21st', '22nd', '111th' */
+function ordinal(n) {
+  if (n <= ORDINALS.length) return ORDINALS[n - 1][0].toUpperCase() + ORDINALS[n - 1].slice(1);
+  const tens = n % 100;
+  const suffix = tens > 10 && tens < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th';
+  return n + suffix;
+}
 const listNames = (a) =>
   a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 
@@ -295,9 +306,10 @@ function analyze(S) {
       const c = g.cand.find((c) => !used[g.code + c.side]) || g.cand[0];
       const deg = (used[g.code + c.side] = (used[g.code + c.side] || 0) + 1);
       g.asc = { ...c, degree: deg };
+      // the label tells apart every guest of the same type, on the dossier and the keepsake
+      g.ascLabel = deg > 1 ? `${ordinal(deg)}-degree ${c.side} ascendant` : `${c.side} ascendant`;
       g.ascText = fill(ASC[c.side], { ev: c.str ? modEvidence(g, c) : FAINT });
-      if (deg > 1)
-        g.ascText += ` Indeed, a ${['', 'second', 'third', 'fourth', 'fifth'][deg] || 'further'}-degree ${c.side} ascendant, which is rare.`;
+      if (deg > 1) g.ascText += ` Indeed, a ${g.ascLabel.toLowerCase()}, which is rare.`;
     });
   // relationships
   for (const g of X) {
@@ -744,4 +756,5 @@ export {
   what,
   tag,
   hash,
+  ordinal,
 };

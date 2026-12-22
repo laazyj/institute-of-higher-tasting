@@ -1,0 +1,112 @@
+{
+  "Description": "GitHub Actions deploy role for laazyj/institute-of-higher-tasting",
+  "Outputs": {
+    "DeployRoleArn": {
+      "Description": "Set as the GitHub Actions secret AWS_DEPLOY_ROLE_ARN.",
+      "Value": {
+        "Fn::GetAtt": [
+          "CideployRole54B62273",
+          "Arn",
+        ],
+      },
+    },
+  },
+  "Parameters": {
+    "BootstrapVersion": {
+      "Default": "/cdk-bootstrap/hnb659fds/version",
+      "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]",
+      "Type": "AWS::SSM::Parameter::Value<String>",
+    },
+  },
+  "Resources": {
+    "CideployRole54B62273": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRoleWithWebIdentity",
+              "Condition": {
+                "StringEquals": {
+                  "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                  "token.actions.githubusercontent.com:repository_id": "1505928484",
+                  "token.actions.githubusercontent.com:repository_owner_id": "762145",
+                },
+                "StringLike": {
+                  "token.actions.githubusercontent.com:sub": [
+                    "repo:laazyj/institute-of-higher-tasting:environment:production",
+                    "repo:*@762145/*@1505928484:environment:production",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Federated": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "GitHub Actions deploy role for laazyj/institute-of-higher-tasting",
+        "MaxSessionDuration": 3600,
+        "Tags": [
+          {
+            "Key": "project",
+            "Value": "institute-of-higher-tasting",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "CideployRoleDefaultPolicy17D0268C": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Resource": [
+                "arn:aws:iam::111111111111:role/cdk-hnb659fds-deploy-role-111111111111-us-east-1",
+                "arn:aws:iam::111111111111:role/cdk-hnb659fds-file-publishing-role-111111111111-us-east-1",
+              ],
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "CideployRoleDefaultPolicy17D0268C",
+        "Roles": [
+          {
+            "Ref": "CideployRole54B62273",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+  },
+  "Rules": {
+    "CheckBootstrapVersion": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Contains": [
+                  [
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    "5",
+                  ],
+                  {
+                    "Ref": "BootstrapVersion",
+                  },
+                ],
+              },
+            ],
+          },
+          "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI.",
+        },
+      ],
+    },
+  },
+}

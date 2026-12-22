@@ -309,7 +309,8 @@ function analyze(S) {
       // the label tells apart every guest of the same type, on the dossier and the keepsake
       g.ascLabel = deg > 1 ? `${ordinal(deg)}-degree ${c.side} ascendant` : `${c.side} ascendant`;
       g.ascText = fill(ASC[c.side], { ev: c.str ? modEvidence(g, c) : FAINT });
-      if (deg > 1) g.ascText += ` Indeed, a ${g.ascLabel.toLowerCase()}, which is rare.`;
+      if (deg > 1)
+        g.ascText += ` Indeed, a ${g.ascLabel[0].toLowerCase()}${g.ascLabel.slice(1)}, which is rare.`;
     });
   // relationships
   for (const g of X) {

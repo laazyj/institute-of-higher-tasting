@@ -66,7 +66,7 @@ interface SiteOptions {
   readonly alertEmail: string;
   /** The site's host name, a sub-domain of `zone`. */
   readonly domainName: string;
-  /** The existing public hosted zone the site's records and certificate validation go in. */
+  /** The site's own public hosted zone, for its records and certificate validation. */
   readonly zone: IHostedZone;
 }
 

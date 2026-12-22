@@ -1,4 +1,4 @@
-import { ArnPrincipal, type IOpenIdConnectProvider } from "aws-cdk-lib/aws-iam";
+import { ArnPrincipal } from "aws-cdk-lib/aws-iam";
 
 import { outputs } from "@composurecdk/cloudformation";
 import { compose, ref } from "@composurecdk/core";
@@ -8,6 +8,7 @@ import {
   createRoleBuilder,
   githubActions,
   type ManagedPolicyBuilderResult,
+  type OidcProviderNativeBuilderResult,
   type RoleBuilderResult,
 } from "@composurecdk/iam";
 
@@ -32,8 +33,6 @@ interface CiOptions {
   };
   /** Every region the app deploys to. */
   readonly regions: string[];
-  /** The account's GitHub OIDC provider, which another app owns (ALARM-4: one per account). */
-  readonly provider: IOpenIdConnectProvider;
   /** What a site deploy may reach: see deploy-permissions.ts. */
   readonly deployScope: DeployScope;
 }
@@ -45,12 +44,14 @@ interface CiOptions {
  * by the pipeline. infra/README.md explains how they fit together.
  */
 export function ciSystem(options: CiOptions) {
-  const { github, regions, provider, deployScope } = options;
+  const { github, regions, deployScope } = options;
   const { bootstrap } = deployScope;
   const { environment, branch, workflow, ...repository } = github;
   const branchRef = `refs/heads/${branch}`;
   return compose(
     {
+      // The account's only GitHub OIDC provider: this account holds nothing else.
+      oidcProvider: githubActions.nativeProvider(),
       boundaryPolicy: createManagedPolicyBuilder()
         .managedPolicyName(bootstrap.boundaryPolicyName)
         .description("The most a role created by the Institute of Higher Tasting site stack may do")
@@ -64,21 +65,23 @@ export function ciSystem(options: CiOptions) {
       deployRole: createRoleBuilder()
         .description(`GitHub Actions deploy role for ${repository.owner}/${repository.repo}`)
         .assumedBy(
-          githubActions.principal({
-            ...repository,
-            provider,
-            subjects: [githubActions.Subject.environment(environment)],
-            // The environment is a GitHub setting, so also require the deploy
-            // workflow on main: a misconfigured or missing environment then
-            // still can't hand the role to another branch or workflow. `ref`
-            // repeats the branch in job_workflow_ref on purpose, as a second pin.
-            conditions: {
-              StringEquals: {
-                ref: branchRef,
-                job_workflow_ref: `${repository.owner}/${repository.repo}/${workflow}@${branchRef}`,
+          ref("oidcProvider", (r: OidcProviderNativeBuilderResult) =>
+            githubActions.principal({
+              ...repository,
+              provider: r.provider,
+              subjects: [githubActions.Subject.environment(environment)],
+              // The environment is a GitHub setting, so also require the deploy
+              // workflow on main: a misconfigured or missing environment then
+              // still can't hand the role to another branch or workflow. `ref`
+              // repeats the branch in job_workflow_ref on purpose, as a second pin.
+              conditions: {
+                StringEquals: {
+                  ref: branchRef,
+                  job_workflow_ref: `${repository.owner}/${repository.repo}/${workflow}@${branchRef}`,
+                },
               },
-            },
-          }),
+            }),
+          ),
         )
         .grant(
           cdkBootstrapGrants.assume(["file-publishing"], {
@@ -95,7 +98,13 @@ export function ciSystem(options: CiOptions) {
         .assumedBy(ref("deployRole", (r: RoleBuilderResult) => new ArnPrincipal(r.role.roleArn)))
         .addInlinePolicyStatements("deploy", deployRoleStatements(deployScope)),
     },
-    { boundaryPolicy: [], executionPolicy: [], deployRole: [], siteDeployRole: ["deployRole"] },
+    {
+      oidcProvider: [],
+      boundaryPolicy: [],
+      executionPolicy: [],
+      deployRole: ["oidcProvider"],
+      siteDeployRole: ["deployRole"],
+    },
   ).afterBuild(
     outputs({
       ExecutionPolicyArn: {

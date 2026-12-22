@@ -37,10 +37,6 @@
       "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]",
       "Type": "AWS::SSM::Parameter::Value<String>",
     },
-    "HostedZoneId": {
-      "Description": "The jasonduffett.net public hosted zone",
-      "Type": "AWS::Route53::HostedZone::Id",
-    },
   },
   "Resources": {
     "CustomCDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756C256MiB5F7BD223": {
@@ -670,7 +666,7 @@
           {
             "DomainName": "institute.jasonduffett.net",
             "HostedZoneId": {
-              "Ref": "HostedZoneId",
+              "Fn::ImportValue": "InstituteOfHigherTastingZoneId",
             },
           },
         ],
@@ -795,7 +791,7 @@
           },
         },
         "HostedZoneId": {
-          "Ref": "HostedZoneId",
+          "Fn::ImportValue": "InstituteOfHigherTastingZoneId",
         },
         "Name": "institute.jasonduffett.net.",
         "Type": "AAAA",
@@ -822,7 +818,7 @@
           },
         },
         "HostedZoneId": {
-          "Ref": "HostedZoneId",
+          "Fn::ImportValue": "InstituteOfHigherTastingZoneId",
         },
         "Name": "institute.jasonduffett.net.",
         "Type": "A",

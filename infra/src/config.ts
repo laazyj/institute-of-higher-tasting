@@ -41,10 +41,11 @@ export const GITHUB = {
   workflow: ".github/workflows/deploy.yml",
 } as const;
 
-/** The site's address: a sub-domain in the owner's existing Route 53 zone. */
+/** The site's address, with a hosted zone of its own in this account (see dns.ts). */
 export const DOMAIN = {
   domainName: "institute.jasonduffett.net",
-  hostedZoneName: "jasonduffett.net",
+  /** The CloudFormation export holding the site zone's id, from the DNS stack. */
+  zoneIdExport: "InstituteOfHigherTastingZoneId",
 } as const;
 
 /** Account-specific values are never committed: see the README's Inputs. */

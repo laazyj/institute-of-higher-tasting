@@ -4,12 +4,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { constraints } from "@composurecdk/cloudformation";
 
-import { CI_STACK, SITE_ALARM_PREFIX, SITE_PARAMETERS, SITE_STACK } from "../src/app.js";
-import { BOOTSTRAP, SITE_DEPLOY_ROLE_ARN } from "../src/config.js";
+import { CI_STACK, DNS_STACK, SITE_ALARM_PREFIX, SITE_PARAMETERS, SITE_STACK } from "../src/app.js";
+import { BOOTSTRAP, DOMAIN, SITE_DEPLOY_ROLE_ARN } from "../src/config.js";
 import { CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY, SITE_CACHE_CONTROL } from "../src/site.js";
 import { TEST_ACCOUNT, testApp } from "./support.js";
 
-const STACKS = [SITE_STACK, CI_STACK] as const;
+const STACKS = [SITE_STACK, DNS_STACK, CI_STACK] as const;
 type StackName = (typeof STACKS)[number];
 
 const stackOf = (app: App, name: StackName) => Stack.of(app.node.findChild(name));
@@ -49,6 +49,7 @@ describe("the app", () => {
     app = testApp();
     templates = {
       [SITE_STACK]: Template.fromStack(stackOf(app, SITE_STACK)),
+      [DNS_STACK]: Template.fromStack(stackOf(app, DNS_STACK)),
       [CI_STACK]: Template.fromStack(stackOf(app, CI_STACK)),
     };
   });
@@ -69,8 +70,24 @@ describe("the app", () => {
     expect([stack.region, stack.terminationProtection]).toEqual(["us-east-1", true]);
   });
 
-  it("deploys the CI stack to the named account", () => {
-    expect(stackOf(app, CI_STACK).account).toBe(TEST_ACCOUNT);
+  it("deploys the DNS and CI stacks to the named account", () => {
+    expect(([DNS_STACK, CI_STACK] as const).map((name) => stackOf(app, name).account)).toEqual([
+      TEST_ACCOUNT,
+      TEST_ACCOUNT,
+    ]);
+  });
+
+  // The parent domain is in another account, which delegates this zone to it.
+  it("hosts the site's own zone and exports its id for the other stacks", () => {
+    expect(only(templates[DNS_STACK], "AWS::Route53::HostedZone").Name).toBe(
+      "institute.jasonduffett.net.",
+    );
+    expect(templates[DNS_STACK].toJSON()).toMatchObject({
+      Outputs: {
+        NameServers: {},
+        HostedZoneId: { Export: { Name: DOMAIN.zoneIdExport } },
+      },
+    });
   });
 
   // The site template is built in CI without credentials and kept as an artifact
@@ -80,7 +97,6 @@ describe("the app", () => {
     expect(text).not.toContain(TEST_ACCOUNT);
     expect(templates[SITE_STACK].toJSON()).toMatchObject({
       Parameters: {
-        [SITE_PARAMETERS.hostedZoneId]: { Type: "AWS::Route53::HostedZone::Id" },
         [SITE_PARAMETERS.alertEmail]: { Type: "String", NoEcho: true },
       },
     });
@@ -94,7 +110,7 @@ describe("the app", () => {
   });
 
   describe("site", () => {
-    const ZONE = { Ref: SITE_PARAMETERS.hostedZoneId };
+    const ZONE = { "Fn::ImportValue": DOMAIN.zoneIdExport };
     let site: Template;
     beforeAll(() => {
       site = templates[SITE_STACK];
@@ -306,14 +322,16 @@ describe("the app", () => {
         Statement: [
           {
             ...TRUST,
-            Principal: {
-              Federated: `arn:aws:iam::${TEST_ACCOUNT}:oidc-provider/token.actions.githubusercontent.com`,
-            },
+            Principal: { Federated: { Ref: expect.stringMatching(/^CioidcProvider/) as string } },
           },
         ],
         Version: "2012-10-17",
       });
-      templates[CI_STACK].resourceCountIs("AWS::IAM::OIDCProvider", 0);
+      // This account holds no other app, so the CI stack owns its one GitHub provider.
+      expect(only(templates[CI_STACK], "AWS::IAM::OIDCProvider")).toMatchObject({
+        Url: "https://token.actions.githubusercontent.com",
+        ClientIdList: ["sts.amazonaws.com"],
+      });
     });
 
     it("can only assume CDK's file-publishing role, and is trusted by the site deploy role", () => {
@@ -445,23 +463,27 @@ describe("the app", () => {
       ]);
     });
 
-    it("lets CloudFormation change only the site's DNS names", () => {
+    it("lets CloudFormation change DNS only in the site's own zone", () => {
       expect(
         execution.filter((s) => actionsOf(s).includes("route53:ChangeResourceRecordSets")),
       ).toEqual([
         {
           Effect: "Allow",
-          Action: "route53:ChangeResourceRecordSets",
+          Action: [
+            "route53:ChangeResourceRecordSets",
+            "route53:GetHostedZone",
+            "route53:ListResourceRecordSets",
+          ],
           Resource: {
-            "Fn::Join": ["", ["arn:", { Ref: "AWS::Partition" }, ":route53:::hostedzone/*"]],
-          },
-          Condition: {
-            "ForAllValues:StringLike": {
-              "route53:ChangeResourceRecordSetsNormalizedRecordNames": [
-                "institute.jasonduffett.net",
-                "*.institute.jasonduffett.net",
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                { Ref: "AWS::Partition" },
+                ":route53:::hostedzone/",
+                { "Fn::ImportValue": DOMAIN.zoneIdExport },
               ],
-            },
+            ],
           },
         },
       ]);
@@ -499,9 +521,12 @@ describe("the app", () => {
       for (const name of names) expect(name).toMatch(new RegExp(`^${SITE_ALARM_PREFIX}`));
     });
 
-    it("deploys the CI stack with the caller's own credentials, needing no bootstrap", () => {
-      const ci = templates[CI_STACK].toJSON() as { Parameters?: unknown; Rules?: unknown };
-      expect([ci.Parameters, ci.Rules]).toEqual([undefined, undefined]);
-    });
+    it.each([DNS_STACK, CI_STACK] as const)(
+      "deploys %s with the caller's own credentials, needing no bootstrap",
+      (name) => {
+        const json = templates[name].toJSON() as { Parameters?: unknown; Rules?: unknown };
+        expect([json.Parameters, json.Rules]).toEqual([undefined, undefined]);
+      },
+    );
   });
 });

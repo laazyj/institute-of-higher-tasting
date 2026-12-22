@@ -179,7 +179,9 @@
               },
               "Effect": "Allow",
               "Principal": {
-                "Federated": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+                "Federated": {
+                  "Ref": "CioidcProvider618A93E0",
+                },
               },
             },
           ],
@@ -660,31 +662,8 @@
               },
             },
             {
-              "Action": "route53:ChangeResourceRecordSets",
-              "Condition": {
-                "ForAllValues:StringLike": {
-                  "route53:ChangeResourceRecordSetsNormalizedRecordNames": [
-                    "institute.jasonduffett.net",
-                    "*.institute.jasonduffett.net",
-                  ],
-                },
-              },
-              "Effect": "Allow",
-              "Resource": {
-                "Fn::Join": [
-                  "",
-                  [
-                    "arn:",
-                    {
-                      "Ref": "AWS::Partition",
-                    },
-                    ":route53:::hostedzone/*",
-                  ],
-                ],
-              },
-            },
-            {
               "Action": [
+                "route53:ChangeResourceRecordSets",
                 "route53:GetHostedZone",
                 "route53:ListResourceRecordSets",
               ],
@@ -697,7 +676,10 @@
                     {
                       "Ref": "AWS::Partition",
                     },
-                    ":route53:::hostedzone/*",
+                    ":route53:::hostedzone/",
+                    {
+                      "Fn::ImportValue": "InstituteOfHigherTastingZoneId",
+                    },
                   ],
                 ],
               },
@@ -782,6 +764,23 @@
         },
       },
       "Type": "AWS::IAM::ManagedPolicy",
+    },
+    "CioidcProvider618A93E0": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "ClientIdList": [
+          "sts.amazonaws.com",
+        ],
+        "Tags": [
+          {
+            "Key": "project",
+            "Value": "institute-of-higher-tasting",
+          },
+        ],
+        "Url": "https://token.actions.githubusercontent.com",
+      },
+      "Type": "AWS::IAM::OIDCProvider",
+      "UpdateReplacePolicy": "Retain",
     },
     "CisiteDeployRole670BF20D": {
       "Properties": {

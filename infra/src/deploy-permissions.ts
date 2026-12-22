@@ -21,7 +21,9 @@ export interface DeployScope {
   /** The site stack's name: CloudFormation prefixes the names it generates with it. */
   readonly stackName: string;
   readonly region: string;
-  /** The site's host name; the only DNS names a deploy may change are it and names under it. */
+  /** The site's own hosted zone, the only one a deploy may read or change. */
+  readonly hostedZoneId: string;
+  /** The site's host name, the only one its certificate may be requested for. */
   readonly domainName: string;
   readonly alarmNamePrefix: string;
 }
@@ -46,7 +48,7 @@ function names(scope: DeployScope) {
     logGroups: arn("logs", `log-group:${stackName}-*`, region),
     topics: arn("sns", `${stackName}-*`, region),
     alarms: arn("cloudwatch", `alarm:${scope.alarmNamePrefix}*`, region),
-    hostedZones: arn("route53", "hostedzone/*", "", ""),
+    hostedZone: arn("route53", `hostedzone/${scope.hostedZoneId}`, "", ""),
     bootstrapVersion: arn("ssm", `parameter/cdk-bootstrap/${bootstrap.qualifier}/version`, region),
     executionRole: arn(
       "iam",
@@ -237,13 +239,15 @@ export function executionStatements(scope: DeployScope): StatementBuilder[] {
       ],
       [arn("acm", "certificate/*", region)],
     ),
-    // DNS: only the site's name and the certificate's validation records under it.
-    allow(["route53:ChangeResourceRecordSets"], [n.hostedZones]).conditions({
-      "ForAllValues:StringLike": {
-        "route53:ChangeResourceRecordSetsNormalizedRecordNames": [domainName, `*.${domainName}`],
-      },
-    }),
-    allow(["route53:GetHostedZone", "route53:ListResourceRecordSets"], [n.hostedZones]),
+    // DNS: only the site's own zone, whose every name is the site's.
+    allow(
+      [
+        "route53:ChangeResourceRecordSets",
+        "route53:GetHostedZone",
+        "route53:ListResourceRecordSets",
+      ],
+      [n.hostedZone],
+    ),
     allow(["route53:GetChange"], [arn("route53", "change/*", "", "")]),
     allow(
       [

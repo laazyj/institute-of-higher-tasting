@@ -59,6 +59,8 @@ function ordinal(n) {
   const suffix = tens > 10 && tens < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th';
   return n + suffix;
 }
+/* 'a' or 'an' for a label such as 'Eighth-degree' or '80th-degree', by how it is said */
+const article = (s) => (/^([aeiou]|8|11th|18th)/i.test(s) ? 'an' : 'a');
 const listNames = (a) =>
   a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 
@@ -311,7 +313,7 @@ function analyze(S) {
       g.ascLabel = deg > 1 ? `${ordinal(deg)}-degree ${c.side} ascendant` : `${c.side} ascendant`;
       g.ascText = fill(ASC[c.side], { ev: c.str ? modEvidence(g, c) : FAINT });
       if (deg > 1)
-        g.ascText += ` Indeed, a ${g.ascLabel[0].toLowerCase()}${g.ascLabel.slice(1)}, which is rare.`;
+        g.ascText += ` Indeed, ${article(g.ascLabel)} ${g.ascLabel[0].toLowerCase()}${g.ascLabel.slice(1)}, which is rare.`;
     });
   // relationships
   for (const g of X) {

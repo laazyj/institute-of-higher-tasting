@@ -172,6 +172,15 @@ test('every keepsake reads differently, however many guests share a palate', () 
   }
 });
 
+test('the degree sentence takes "an" before a vowel sound', () => {
+  const picks = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`Twin ${i}`, 'aaa']));
+  const texts = analyze(party(PRICE_NATURE, picks)).X.map((g) => g.ascText);
+  assert.ok(texts.some((t) => t.includes('Indeed, an eighth-degree')));
+  assert.ok(texts.some((t) => t.includes('Indeed, an eleventh-degree')));
+  assert.ok(texts.some((t) => t.includes('Indeed, a second-degree')));
+  assert.ok(texts.every((t) => !/\ba [aeiou8]/i.test(t.slice(t.indexOf('Indeed')))));
+});
+
 test('overflowing guests spread over the sides, keeping degrees low', () => {
   const picks = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`Twin ${i}`, 'aaa']));
   const A = analyze(party(PRICE_NATURE, picks));

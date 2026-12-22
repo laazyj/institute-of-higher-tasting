@@ -1,9 +1,11 @@
 import {
   type App,
   CfnParameter,
+  type CfnResource,
   CliCredentialsStackSynthesizer,
   DefaultStackSynthesizer,
   Fn,
+  RemovalPolicy,
 } from "aws-cdk-lib";
 import { HostedZone } from "aws-cdk-lib/aws-route53";
 import { SnsAction } from "aws-cdk-lib/aws-cloudwatch-actions";
@@ -22,6 +24,8 @@ import { siteSystem } from "./site.js";
 export const SITE_STACK = "InstituteOfHigherTastingSite";
 export const CI_STACK = "InstituteOfHigherTastingCi";
 export const DNS_STACK = "InstituteOfHigherTastingDns";
+/** The hosted zone's pinned logical id in the DNS stack. */
+export const DNS_ZONE_LOGICAL_ID = "HostedZone";
 /** The prefix `@composurecdk/cloudwatch` gives the site stack's alarm names. */
 export const SITE_ALARM_PREFIX = "institute-of-higher-tasting-site/";
 /** The site stack's deploy-time parameters: `cdk deploy --parameters <name>=<value>`. */
@@ -89,7 +93,11 @@ export function buildApp(app: App, processEnv: NodeJS.ProcessEnv, baseDir: strin
   const { stack: dnsStack } = stack(`${DOMAIN.domainName}: hosted zone`, settings.account)
     .synthesizer(new CliCredentialsStackSynthesizer())
     .build(app, DNS_STACK);
-  dnsSystem(DOMAIN).build(dnsStack, "Dns");
+  const { zone } = dnsSystem(DOMAIN).build(dnsStack, "Dns");
+  // PATH-3: the parent zone's hand-made NS record holds this zone's name
+  // servers, so it must never be replaced or deleted. Pinned ahead of any move.
+  zone.hostedZone.applyRemovalPolicy(RemovalPolicy.RETAIN);
+  (zone.hostedZone.node.defaultChild as CfnResource).overrideLogicalId(DNS_ZONE_LOGICAL_ID);
 
   const { stack: ciStack } = stack(
     `Deploy role and permissions for ${GITHUB.owner}/${GITHUB.repo}`,

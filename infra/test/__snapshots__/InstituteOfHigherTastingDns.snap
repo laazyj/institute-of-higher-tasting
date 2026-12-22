@@ -7,7 +7,7 @@
         "Name": "InstituteOfHigherTastingZoneId",
       },
       "Value": {
-        "Ref": "DnszoneD9B9C48B",
+        "Ref": "HostedZone",
       },
     },
     "NameServers": {
@@ -17,7 +17,7 @@
           ", ",
           {
             "Fn::GetAtt": [
-              "DnszoneD9B9C48B",
+              "HostedZone",
               "NameServers",
             ],
           },
@@ -26,7 +26,8 @@
     },
   },
   "Resources": {
-    "DnszoneD9B9C48B": {
+    "HostedZone": {
+      "DeletionPolicy": "Retain",
       "Properties": {
         "HostedZoneTags": [
           {
@@ -37,6 +38,7 @@
         "Name": "institute.jasonduffett.net.",
       },
       "Type": "AWS::Route53::HostedZone",
+      "UpdateReplacePolicy": "Retain",
     },
   },
 }

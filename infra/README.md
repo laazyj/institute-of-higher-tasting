@@ -149,6 +149,10 @@ those credentials. The site build (`npm run build` at the repo root, writing
    with a cross-account delegation role was considered and left out: it would
    give this account standing write access to the parent zone.)
 
+   The zone is retained and its logical id pinned, so its name servers don't
+   change. If it is ever recreated, update the NS record to the new
+   `NameServers`.
+
 4. **Bootstrap CDK for this app** in `us-east-1`, under its own qualifier and
    with the execution policy from step 2. Run it from `infra/`: `cdk.json` names
    the toolkit stack (`CDKToolkit-InstituteOfHigherTasting`).

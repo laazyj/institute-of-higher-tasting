@@ -4,7 +4,14 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { constraints } from "@composurecdk/cloudformation";
 
-import { CI_STACK, DNS_STACK, SITE_ALARM_PREFIX, SITE_PARAMETERS, SITE_STACK } from "../src/app.js";
+import {
+  CI_STACK,
+  DNS_STACK,
+  DNS_ZONE_LOGICAL_ID,
+  SITE_ALARM_PREFIX,
+  SITE_PARAMETERS,
+  SITE_STACK,
+} from "../src/app.js";
 import { BOOTSTRAP, DOMAIN, SITE_DEPLOY_ROLE_ARN } from "../src/config.js";
 import { CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY, SITE_CACHE_CONTROL } from "../src/site.js";
 import { TEST_ACCOUNT, testApp } from "./support.js";
@@ -79,9 +86,14 @@ describe("the app", () => {
 
   // The parent domain is in another account, which delegates this zone to it.
   it("hosts the site's own zone and exports its id for the other stacks", () => {
-    expect(only(templates[DNS_STACK], "AWS::Route53::HostedZone").Name).toBe(
-      "institute.jasonduffett.net.",
-    );
+    expect(templates[DNS_STACK].findResources("AWS::Route53::HostedZone")).toEqual({
+      [DNS_ZONE_LOGICAL_ID]: {
+        Type: "AWS::Route53::HostedZone",
+        Properties: expect.objectContaining({ Name: "institute.jasonduffett.net." }) as unknown,
+        DeletionPolicy: "Retain",
+        UpdateReplacePolicy: "Retain",
+      },
+    });
     expect(templates[DNS_STACK].toJSON()).toMatchObject({
       Outputs: {
         NameServers: {},

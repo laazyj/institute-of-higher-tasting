@@ -97,6 +97,8 @@ test('text is stripped of control characters and clipped', () => {
   assert.equal(cleanText('a\u0000b\u001bc\u0085d'), 'abcd');
   assert.equal(cleanText('x'.repeat(500)).length, LIMITS.text);
   assert.equal(cleanText(42), '');
+  assert.equal(cleanText('a\u202eb\u2066c'), 'abc');
+  assert.equal(cleanText('😀'.repeat(LIMITS.text + 5)), '😀'.repeat(LIMITS.text));
   const p = party();
   p.players[0].name = '  \u0007 ';
   assert.throws(() => normalizeParty(p), /no name/);

@@ -48,11 +48,13 @@ function fail(msg) {
   throw new Error(msg);
 }
 
-/* Control characters are dropped, and text is cut to a sane length. */
+/* Control and text-direction override characters are dropped, and text is cut to a sane
+   length without splitting a character in two. */
 export function cleanText(x, max = LIMITS.text) {
   if (typeof x !== 'string') return '';
   // eslint-disable-next-line no-control-regex
-  return x.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').slice(0, max);
+  const clean = x.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '');
+  return Array.from(clean).slice(0, max).join('');
 }
 
 function list(x, what, max) {

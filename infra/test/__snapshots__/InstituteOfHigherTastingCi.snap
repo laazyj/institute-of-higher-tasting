@@ -165,6 +165,8 @@
               "Condition": {
                 "StringEquals": {
                   "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                  "token.actions.githubusercontent.com:job_workflow_ref": "laazyj/institute-of-higher-tasting/.github/workflows/deploy.yml@refs/heads/main",
+                  "token.actions.githubusercontent.com:ref": "refs/heads/main",
                   "token.actions.githubusercontent.com:repository_id": "1505928484",
                   "token.actions.githubusercontent.com:repository_owner_id": "762145",
                 },

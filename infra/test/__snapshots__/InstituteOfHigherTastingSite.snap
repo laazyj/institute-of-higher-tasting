@@ -26,10 +26,20 @@
     },
   },
   "Parameters": {
+    "AlertEmail": {
+      "AllowedPattern": "[^\s@]+@[^\s@]+\.[^\s@]+",
+      "Description": "Where alarm notifications are emailed",
+      "NoEcho": true,
+      "Type": "String",
+    },
     "BootstrapVersion": {
       "Default": "/cdk-bootstrap/ihtasting/version",
       "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]",
       "Type": "AWS::SSM::Parameter::Value<String>",
+    },
+    "HostedZoneId": {
+      "Description": "The jasonduffett.net public hosted zone",
+      "Type": "AWS::Route53::HostedZone::Id",
     },
   },
   "Resources": {
@@ -43,7 +53,9 @@
           "arm64",
         ],
         "Code": {
-          "S3Bucket": "cdk-ihtasting-assets-111111111111-us-east-1",
+          "S3Bucket": {
+            "Fn::Sub": "cdk-ihtasting-assets-${AWS::AccountId}-us-east-1",
+          },
           "S3Key": "<asset-hash>.zip",
         },
         "Environment": {
@@ -87,8 +99,29 @@
               ],
               "Effect": "Allow",
               "Resource": [
-                "arn:aws:s3:::cdk-ihtasting-assets-111111111111-us-east-1",
-                "arn:aws:s3:::cdk-ihtasting-assets-111111111111-us-east-1/*",
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:aws:s3:::",
+                      {
+                        "Fn::Sub": "cdk-ihtasting-assets-${AWS::AccountId}-us-east-1",
+                      },
+                      "/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:aws:s3:::",
+                      {
+                        "Fn::Sub": "cdk-ihtasting-assets-${AWS::AccountId}-us-east-1",
+                      },
+                    ],
+                  ],
+                },
               ],
             },
             {
@@ -176,7 +209,18 @@
             ],
           },
         ],
-        "PermissionsBoundary": "arn:aws:iam::111111111111:policy/InstituteOfHigherTastingBoundary",
+        "PermissionsBoundary": {
+          "Fn::Join": [
+            "",
+            [
+              "arn:aws:iam::",
+              {
+                "Ref": "AWS::AccountId",
+              },
+              ":policy/InstituteOfHigherTastingBoundary",
+            ],
+          ],
+        },
         "Tags": [
           {
             "Key": "project",
@@ -200,7 +244,9 @@
     },
     "SitealertsEmailSubscription0F95D8AA": {
       "Properties": {
-        "Endpoint": "alerts@example.invalid",
+        "Endpoint": {
+          "Ref": "AlertEmail",
+        },
         "Protocol": "email",
         "TopicArn": {
           "Ref": "Sitealerts24CE9A1C",
@@ -535,7 +581,11 @@
               {
                 "Ref": "AWS::Partition",
               },
-              ":cloudfront::111111111111:distribution/",
+              ":cloudfront::",
+              {
+                "Ref": "AWS::AccountId",
+              },
+              ":distribution/",
               {
                 "Ref": "Sitecdn2F88B1B2",
               },
@@ -619,7 +669,9 @@
         "DomainValidationOptions": [
           {
             "DomainName": "institute.jasonduffett.net",
-            "HostedZoneId": "Z0000000000000EXAMPLE",
+            "HostedZoneId": {
+              "Ref": "HostedZoneId",
+            },
           },
         ],
         "KeyAlgorithm": "RSA_2048",
@@ -694,7 +746,9 @@
           ],
         },
         "SourceBucketNames": [
-          "cdk-ihtasting-assets-111111111111-us-east-1",
+          {
+            "Fn::Sub": "cdk-ihtasting-assets-${AWS::AccountId}-us-east-1",
+          },
         ],
         "SourceObjectKeys": [
           "<asset-hash>.zip",
@@ -740,7 +794,9 @@
             ],
           },
         },
-        "HostedZoneId": "Z0000000000000EXAMPLE",
+        "HostedZoneId": {
+          "Ref": "HostedZoneId",
+        },
         "Name": "institute.jasonduffett.net.",
         "Type": "AAAA",
       },
@@ -765,7 +821,9 @@
             ],
           },
         },
-        "HostedZoneId": "Z0000000000000EXAMPLE",
+        "HostedZoneId": {
+          "Ref": "HostedZoneId",
+        },
         "Name": "institute.jasonduffett.net.",
         "Type": "A",
       },
@@ -935,7 +993,9 @@
                   },
                 },
                 "StringEquals": {
-                  "aws:SourceAccount": "111111111111",
+                  "aws:SourceAccount": {
+                    "Ref": "AWS::AccountId",
+                  },
                 },
               },
               "Effect": "Allow",

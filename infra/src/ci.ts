@@ -21,6 +21,9 @@ interface CiOptions {
     readonly ownerId: string;
     readonly repoId: string;
     readonly environment: string;
+    /** The branch and workflow file that deploy. */
+    readonly branch: string;
+    readonly workflow: string;
   };
   /** Every region the app deploys to. */
   readonly regions: string[];
@@ -39,7 +42,8 @@ interface CiOptions {
 export function ciSystem(options: CiOptions) {
   const { github, regions, provider, deployScope } = options;
   const { bootstrap } = deployScope;
-  const { environment, ...repository } = github;
+  const { environment, branch, workflow, ...repository } = github;
+  const branchRef = `refs/heads/${branch}`;
   return compose(
     {
       boundaryPolicy: createManagedPolicyBuilder()
@@ -53,12 +57,22 @@ export function ciSystem(options: CiOptions) {
         )
         .addStatements(executionStatements(deployScope)),
       deployRole: createRoleBuilder()
-        .description(`GitHub Actions deploy role for ${github.owner}/${github.repo}`)
+        .description(`GitHub Actions deploy role for ${repository.owner}/${repository.repo}`)
         .assumedBy(
           githubActions.principal({
             ...repository,
             provider,
             subjects: [githubActions.Subject.environment(environment)],
+            // The environment is a GitHub setting, so also require the deploy
+            // workflow on main: a misconfigured or missing environment then
+            // still can't hand the role to another branch or workflow. `ref`
+            // repeats the branch in job_workflow_ref on purpose, as a second pin.
+            conditions: {
+              StringEquals: {
+                ref: branchRef,
+                job_workflow_ref: `${repository.owner}/${repository.repo}/${workflow}@${branchRef}`,
+              },
+            },
           }),
         )
         .grant(

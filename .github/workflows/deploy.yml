@@ -4,10 +4,12 @@ name: deploy
 # main. Runs only once the repository variable DEPLOY_ENABLED is "true", which
 # is the last step of the one-time AWS setup in infra/README.md.
 #
-# Two jobs, so that nothing which runs dependency code holds AWS access: the
-# build job installs and runs the site's and infra's npm packages with no
-# id-token permission, and the deploy job mints the OIDC token only after
-# installing infra's packages with their install scripts disabled.
+# Only the AWS CDK command line runs with AWS credentials. The build job
+# installs and runs every npm package (the site build, the infra tests and the
+# CDK app that synthesizes the templates) with no id-token permission, and
+# hands over the synthesized cloud assembly. The deploy job installs packages
+# with their scripts disabled and deploys that assembly without running the
+# app. See infra/README.md for the setup.
 on:
   push:
     branches: [main]
@@ -19,6 +21,9 @@ permissions: {}
 concurrency:
   group: deploy-production
   cancel-in-progress: false
+
+env:
+  CDK_DISABLE_CLI_TELEMETRY: "true"
 
 jobs:
   build:
@@ -41,16 +46,17 @@ jobs:
           npm ci
           npm run build
 
-      - name: test the infrastructure
+      - name: test and synthesize the infrastructure
         working-directory: infra
         run: |
           npm ci
           npm test
+          npx cdk synth --quiet --no-notices
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: site
-          path: dist/
+          name: cloud-assembly
+          path: infra/cdk.out/
           if-no-files-found: error
           retention-days: 7
 
@@ -58,8 +64,9 @@ jobs:
     name: deploy
     needs: build
     runs-on: ubuntu-latest
-    # The deploy role trusts only jobs in this environment (infra/src/ci.ts).
-    # Limit it to the main branch, with a required reviewer, in the repository settings.
+    # The deploy role trusts only this workflow on main, in this environment
+    # (infra/src/ci.ts). Limit the environment to main, with a required
+    # reviewer, in the repository settings.
     environment: production
     permissions:
       contents: read
@@ -69,21 +76,20 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: site
-          path: dist/
-
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
-      - name: install the CDK app
+      - name: install the CDK command line
         working-directory: infra
         run: npm ci --ignore-scripts
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cloud-assembly
+          path: infra/cdk.out/
+
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
-        id: aws
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: us-east-1
@@ -94,18 +100,28 @@ jobs:
       - name: cdk deploy
         working-directory: infra
         env:
-          ACCOUNT: ${{ steps.aws.outputs.aws-account-id }}
           HOSTED_ZONE_ID: ${{ vars.HOSTED_ZONE_ID }}
           ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
         run: >-
           npx cdk deploy InstituteOfHigherTastingSite
+          --app cdk.out
           --require-approval never
-          -c "account=$ACCOUNT"
-          -c "hostedZoneId=$HOSTED_ZONE_ID"
-          -c "alertEmail=$ALERT_EMAIL"
+          --no-notices
+          --parameters "HostedZoneId=$HOSTED_ZONE_ID"
+          --parameters "AlertEmail=$ALERT_EMAIL"
 
-      - name: smoke test
-        run: |
-          headers=$(curl --fail --silent --show-error --dump-header - --output /dev/null https://institute.jasonduffett.net/)
-          echo "$headers"
-          grep -qi '^content-security-policy: default-src' <<<"$headers"
+  smoke-test:
+    name: smoke test
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cloud-assembly
+          path: cdk.out/
+      - name: check the live site
+        run: infra/scripts/smoke-test.sh cdk.out

@@ -1,0 +1,26 @@
+# Keeps the SHA-pinned actions and the infra packages current, one reviewable
+# pull request per update batch. The cooldown leaves a release a few days to be
+# withdrawn before it is proposed.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /infra
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      composurecdk:
+        patterns: ["@composurecdk/*"]
+      aws-cdk:
+        patterns: ["aws-cdk", "aws-cdk-lib", "constructs"]

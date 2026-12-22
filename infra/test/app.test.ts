@@ -4,10 +4,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { constraints } from "@composurecdk/cloudformation";
 
-import { CI_STACK, SITE_ALARM_PREFIX, SITE_STACK } from "../src/app.js";
+import { CI_STACK, SITE_ALARM_PREFIX, SITE_PARAMETERS, SITE_STACK } from "../src/app.js";
 import { BOOTSTRAP } from "../src/config.js";
 import { CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY, SITE_CACHE_CONTROL } from "../src/site.js";
-import { BASE_CONTEXT, TEST_ACCOUNT, TEST_ZONE_ID, testApp } from "./support.js";
+import { TEST_ACCOUNT, testApp } from "./support.js";
 
 const STACKS = [SITE_STACK, CI_STACK] as const;
 type StackName = (typeof STACKS)[number];
@@ -50,17 +50,27 @@ describe("the app", () => {
     expect(annotations.findError("*", Match.anyValue())).toEqual([]);
   });
 
-  it.each(STACKS)(
-    "%s is deployed to us-east-1 in the named account with termination protection",
-    (name) => {
-      const stack = stackOf(app, name);
-      expect([stack.account, stack.region, stack.terminationProtection]).toEqual([
-        TEST_ACCOUNT,
-        "us-east-1",
-        true,
-      ]);
-    },
-  );
+  it.each(STACKS)("%s is deployed to us-east-1 with termination protection", (name) => {
+    const stack = stackOf(app, name);
+    expect([stack.region, stack.terminationProtection]).toEqual(["us-east-1", true]);
+  });
+
+  it("deploys the CI stack to the named account", () => {
+    expect(stackOf(app, CI_STACK).account).toBe(TEST_ACCOUNT);
+  });
+
+  // The site template is built in CI without credentials and kept as an artifact
+  // of a public repository, so it must not depend on the account.
+  it("keeps account data out of the site template", () => {
+    const text = JSON.stringify(templates[SITE_STACK].toJSON());
+    expect(text).not.toContain(TEST_ACCOUNT);
+    expect(templates[SITE_STACK].toJSON()).toMatchObject({
+      Parameters: {
+        [SITE_PARAMETERS.hostedZoneId]: { Type: "AWS::Route53::HostedZone::Id" },
+        [SITE_PARAMETERS.alertEmail]: { Type: "String", NoEcho: true },
+      },
+    });
+  });
 
   // templateTextPolicy checks only known free-text fields; this sweeps every string.
   it.each(STACKS)("%s template is pure ASCII", (name) => {
@@ -70,6 +80,7 @@ describe("the app", () => {
   });
 
   describe("site", () => {
+    const ZONE = { Ref: SITE_PARAMETERS.hostedZoneId };
     let site: Template;
     beforeAll(() => {
       site = templates[SITE_STACK];
@@ -170,7 +181,7 @@ describe("the app", () => {
           DomainName: "institute.jasonduffett.net",
           ValidationMethod: "DNS",
           DomainValidationOptions: [
-            { DomainName: "institute.jasonduffett.net", HostedZoneId: TEST_ZONE_ID },
+            { DomainName: "institute.jasonduffett.net", HostedZoneId: ZONE },
           ],
         }),
       );
@@ -212,8 +223,8 @@ describe("the app", () => {
           .map((r) => [r.Type, r.Name, r.HostedZoneId])
           .sort(),
       ).toEqual([
-        ["A", "institute.jasonduffett.net.", TEST_ZONE_ID],
-        ["AAAA", "institute.jasonduffett.net.", TEST_ZONE_ID],
+        ["A", "institute.jasonduffett.net.", ZONE],
+        ["AAAA", "institute.jasonduffett.net.", ZONE],
       ]);
     });
 
@@ -236,15 +247,11 @@ describe("the app", () => {
         ]);
       }
       expect(only(site, "AWS::SNS::Subscription")).toEqual(
-        expect.objectContaining({ Protocol: "email", Endpoint: BASE_CONTEXT.alertEmail }),
+        expect.objectContaining({
+          Protocol: "email",
+          Endpoint: { Ref: SITE_PARAMETERS.alertEmail },
+        }),
       );
-    });
-
-    it("has no alert subscription when no alert address is given", () => {
-      const { alertEmail: _, ...context } = BASE_CONTEXT;
-      const noEmail = Template.fromStack(stackOf(testApp(context), SITE_STACK));
-      noEmail.resourceCountIs("AWS::SNS::Subscription", 0);
-      noEmail.resourceCountIs("AWS::SNS::Topic", 1);
     });
   });
 
@@ -256,6 +263,9 @@ describe("the app", () => {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
           "token.actions.githubusercontent.com:repository_owner_id": "762145",
           "token.actions.githubusercontent.com:repository_id": "1505928484",
+          "token.actions.githubusercontent.com:ref": "refs/heads/main",
+          "token.actions.githubusercontent.com:job_workflow_ref":
+            "laazyj/institute-of-higher-tasting/.github/workflows/deploy.yml@refs/heads/main",
         },
         StringLike: {
           "token.actions.githubusercontent.com:sub": [
@@ -269,7 +279,7 @@ describe("the app", () => {
     const bootstrapRole = (kind: string) =>
       `arn:aws:iam::${TEST_ACCOUNT}:role/cdk-${BOOTSTRAP.qualifier}-${kind}-role-${TEST_ACCOUNT}-us-east-1`;
 
-    it("trusts only the production environment of this repository, pinned by id", () => {
+    it("trusts only the deploy workflow on main, in the production environment of this repository", () => {
       expect(only(templates[CI_STACK], "AWS::IAM::Role").AssumeRolePolicyDocument).toEqual({
         Statement: [
           {
@@ -374,9 +384,12 @@ describe("the app", () => {
       const roles = all(templates[SITE_STACK], "AWS::IAM::Role");
       expect(roles.length).toBeGreaterThan(0);
       for (const role of roles) {
-        expect(role.PermissionsBoundary).toBe(
-          `arn:aws:iam::${TEST_ACCOUNT}:policy/${BOOTSTRAP.boundaryPolicyName}`,
-        );
+        expect(role.PermissionsBoundary).toEqual({
+          "Fn::Join": [
+            "",
+            ["arn:aws:iam::", { Ref: "AWS::AccountId" }, `:policy/${BOOTSTRAP.boundaryPolicyName}`],
+          ],
+        });
       }
     });
 

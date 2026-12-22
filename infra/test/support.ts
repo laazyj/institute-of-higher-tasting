@@ -15,17 +15,14 @@ const CDK_JSON_CONTEXT = (
 ).context;
 
 export const TEST_ACCOUNT = "111111111111";
-export const TEST_ZONE_ID = "Z0000000000000EXAMPLE";
 
 export const BASE_CONTEXT: Record<string, string> = {
   account: TEST_ACCOUNT,
-  hostedZoneId: TEST_ZONE_ID,
   siteDir: "test/fixtures/site",
-  alertEmail: "alerts@example.invalid",
 };
 
 /** Every test builds through here: pinned inputs, cdk.json context, no credentials in the environment. */
-export function testApp(context: Record<string, string> = BASE_CONTEXT): App {
-  const app = new App({ context: { ...CDK_JSON_CONTEXT, ...context } });
+export function testApp(): App {
+  const app = new App({ context: { ...CDK_JSON_CONTEXT, ...BASE_CONTEXT } });
   return buildApp(app, {}, INFRA_DIR);
 }

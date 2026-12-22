@@ -35,10 +35,10 @@ The game is a static site, so the hosting is small:
 policy allows (see `src/deploy-permissions.ts`). Which code deploys is still
 GitHub's call: the `production` environment accepts only `main`, `main` accepts
 only reviewed pull requests, and the environment's required reviewer approves
-each deploy; set all three up in step 4 below. Nothing that runs dependency code
-holds AWS access: the deploy workflow builds and tests in a job with no OIDC
-permission, and installs the CDK app with install scripts disabled before it
-asks for a token.
+each deploy; set all three up in step 1 below. The role itself also requires
+the `deploy.yml` workflow on `main`. Only the AWS CDK command line runs with AWS
+credentials: the deploy workflow builds, tests and synthesizes in a job with no
+OIDC permission, then deploys the synthesized templates without running the app.
 
 Both stacks are in `us-east-1`, where CloudFront needs its certificate and
 publishes its metrics, so nothing has to cross regions.
@@ -68,35 +68,49 @@ npx vitest run -u   # accept a snapshot change, after reading its diff
 ```
 
 To look at the templates, build the site at the repo root first (`npm ci && npm
-run build`), then:
+run build`), then run `npx cdk synth`. With AWS credentials in your shell, also
+pass `-c account=<id>`: the app refuses to synthesize for credentials without
+naming the account they are for.
 
-```sh
-npx cdk synth -c hostedZoneId=Z0000000000000EXAMPLE
-```
+### Inputs
 
-With AWS credentials in your shell, also pass `-c account=<id>`: the app
-refuses to synthesize for credentials without naming the account they are for.
+Nothing account-specific is committed, and the site template holds none of it,
+so CI can synthesize it without credentials.
 
-### Context
+| Input          | Where                | Meaning                                                                                               |
+| -------------- | -------------------- | ----------------------------------------------------------------------------------------------------- |
+| `account`      | `-c` context         | The 12-digit account the CI stack deploys to; required, and checked, whenever credentials are present |
+| `siteDir`      | `-c` context         | The built site, relative to `infra/`; default `../dist`                                               |
+| `HostedZoneId` | site stack parameter | The id of the `jasonduffett.net` public hosted zone                                                   |
+| `AlertEmail`   | site stack parameter | Where alarm emails go; hidden in the console (`NoEcho`)                                               |
 
-The app reads these with `-c key=value`. None are committed: they are specific
-to the AWS account.
-
-| Key            | Required         | Meaning                                                                                   |
-| -------------- | ---------------- | ----------------------------------------------------------------------------------------- |
-| `hostedZoneId` | always           | The id of the `jasonduffett.net` public hosted zone                                       |
-| `account`      | with credentials | The 12-digit account to deploy to; synth fails if the credentials are for another account |
-| `alertEmail`   | no               | Where alarm emails go; without it the alerts topic has no subscriber                      |
-| `siteDir`      | no               | The built site, relative to `infra/`; default `../dist`                                   |
+Give parameters to a deploy with `--parameters HostedZoneId=<id> --parameters AlertEmail=<address>`.
 
 ## One-time AWS setup
 
-The site build (`npm run build` at the repo root, writing `dist/`) has to exist
-first: both the app and the deploy workflow need it. Then, done once, by the
-account owner, with administrator credentials for the account
-that holds the `jasonduffett.net` zone. Nobody else needs those credentials.
+Done once, by the account owner, with administrator credentials for the account
+that holds the `jasonduffett.net` zone. Nobody else needs those credentials. The
+site build (`npm run build` at the repo root, writing `dist/`) has to exist
+first, since the app synthesizes both stacks.
 
-1. **Find the hosted zone id:**
+1. **Configure GitHub first,** so that the environment the deploy role trusts is
+   protected before the role exists. Under the repository's _Settings_:
+   - _Environments_ → new environment **`production`**. Under _Deployment
+     branches and tags_ choose _Selected branches_ and add `main`. Add yourself
+     as a **required reviewer**: this is the human gate, and each deploy waits
+     for your approval. Leave _Prevent self-review_ off, or you can't approve
+     your own deploys.
+   - _Rules_ → _Rulesets_ → a ruleset for `main`: require a pull request (with 0
+     required approvals, since you can't approve your own pull requests), require
+     the `verify` status check, and block force pushes and deletions. Leave the
+     bypass list empty.
+   - _Actions_ → _General_: require approval for workflow runs from all outside
+     collaborators.
+
+   Even if one of these slips, the role also trusts only `deploy.yml` running on
+   `main`, so no other branch or workflow can assume it.
+
+2. **Find the hosted zone id:**
 
    ```sh
    aws route53 list-hosted-zones-by-name --dns-name jasonduffett.net \
@@ -105,23 +119,21 @@ that holds the `jasonduffett.net` zone. Nobody else needs those credentials.
 
    Use the part after `/hostedzone/`.
 
-2. **Deploy the deploy permissions.** This stack uses your own credentials
-   directly, so it needs no bootstrap. Build the site first, since the app
-   synthesizes both stacks. The role uses the account's existing GitHub OIDC
-   provider, which the jasonduffett.net app owns (an account can hold only one).
+3. **Deploy the deploy permissions.** This stack uses your own credentials
+   directly, so it needs no bootstrap. The role uses the account's existing
+   GitHub OIDC provider, which the jasonduffett.net app owns (an account can hold
+   only one).
 
    ```sh
-   npm ci && npm run build          # at the repo root
    cd infra && npm ci
-   npx cdk deploy InstituteOfHigherTastingCi \
-     -c account=<account-id> -c hostedZoneId=<zone-id>
+   npx cdk deploy InstituteOfHigherTastingCi -c account=<account-id>
    ```
 
    Read the IAM changes it prints before accepting. Note the `ExecutionPolicyArn`
    and `DeployRoleArn` outputs.
 
-3. **Bootstrap CDK for this app** in `us-east-1`, under its own qualifier and
-   with the execution policy from step 2. This adds a second toolkit stack beside
+4. **Bootstrap CDK for this app** in `us-east-1`, under its own qualifier and
+   with the execution policy from step 3. This adds a second toolkit stack beside
    the account's default one, which stays as it is.
 
    ```sh
@@ -131,27 +143,22 @@ that holds the `jasonduffett.net` zone. Nobody else needs those credentials.
      --cloudformation-execution-policies <ExecutionPolicyArn>
    ```
 
-4. **Configure GitHub** under the repository's _Settings_:
-   - _Branches_ (or _Rules_) → protect `main`: require a pull request with an
-     approving review before merging, and block force pushes.
-   - _Environments_ → new environment **`production`**. Under _Deployment
-     branches and tags_ choose _Selected branches_ and add `main`, and add
-     yourself as a **required reviewer**, so each deploy waits for your approval.
-   - In that environment, add the **secrets** `AWS_DEPLOY_ROLE_ARN` (the output
-     above) and `ALERT_EMAIL` (optional), and the **variable** `HOSTED_ZONE_ID`.
-     The alert address is a secret so that it never appears in this public
-     repository's logs.
-   - _Secrets and variables_ → _Actions_ → _Variables_ → new **repository**
-     variable `DEPLOY_ENABLED` = `true`. The deploy workflow skips until it is set.
+5. **Give the pipeline its inputs.** In the `production` environment, add the
+   **secrets** `AWS_DEPLOY_ROLE_ARN` (from step 3) and `ALERT_EMAIL`, and the
+   **variable** `HOSTED_ZONE_ID` (from step 2). The alert address is a secret so
+   that it never appears in this public repository's logs. Then, under _Secrets
+   and variables_ → _Actions_ → _Variables_, add the **repository** variable
+   `DEPLOY_ENABLED` = `true`. The deploy workflow skips until it is set.
 
-5. **Deploy:** push to `main`, or run the _deploy_ workflow by hand. The first
-   deploy takes 10 to 20 minutes while the certificate validates and CloudFront
-   provisions. Then confirm the subscription email from AWS Notifications.
+6. **Deploy:** push to `main`, or run the _deploy_ workflow by hand, and approve
+   the deploy. The first one takes 10 to 20 minutes while the certificate
+   validates and CloudFront provisions. Then confirm the subscription email from
+   AWS Notifications.
 
    The execution policy is written from the template, not yet proven against
    AWS. If a deploy fails with `AccessDenied`, CloudFormation rolls back and its
    events name the missing action: add it to `src/deploy-permissions.ts`, as
-   narrowly as it allows, and repeat step 2.
+   narrowly as it allows, and repeat step 3.
 
 Both stacks have termination protection on. To delete one, turn that off in the
 CloudFormation console first. The site bucket and its logs are retained on
@@ -163,7 +170,9 @@ deletion.
   styles, fonts and images (plus `data:` images), no inline script or style, no
   network requests, and no framing. A change that needs more should loosen one
   directive for a named reason; the tests reject `unsafe-*`, wildcards and
-  external origins.
+  external origins. After each deploy, the smoke test checks the live header
+  against the template exactly and fetches every file of the site.
 - The deploy role is pinned to this repository and its owner by numeric id, so a
   repository that later takes the name cannot assume it.
-- Actions in the workflows are pinned to commit SHAs.
+- Actions in the workflows are pinned to commit SHAs, and Dependabot proposes
+  updates to them and to the infra packages.

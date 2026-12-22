@@ -27,6 +27,8 @@ export const GITHUB = {
   ownerId: "762145",
   repoId: "1505928484",
   environment: "production",
+  branch: "main",
+  workflow: ".github/workflows/deploy.yml",
 } as const;
 
 /** The site's address: a sub-domain in the owner's existing Route 53 zone. */
@@ -35,23 +37,18 @@ export const DOMAIN = {
   hostedZoneName: "jasonduffett.net",
 } as const;
 
+/** Account-specific values are never committed: see the README's Inputs. */
 interface Settings {
-  /** The account to deploy to; undefined only for an environment-agnostic synth with no credentials. */
+  /** The account the CI stack deploys to; undefined only for a synth with no credentials. */
   readonly account: string | undefined;
   /** Absolute path of the built site to upload. */
   readonly siteDir: string;
-  /** The id of the `DOMAIN.hostedZoneName` zone in the deploy account; account-specific, so not committed. */
-  readonly hostedZoneId: string;
-  /** Where alarm notifications go; undefined leaves the alerts topic without subscribers. */
-  readonly alertEmail: string | undefined;
 }
 
 /** Reads a string from CDK context: the `-c key=value` flag or `cdk.json`. */
 type ContextReader = (key: string) => unknown;
 
 const ACCOUNT_ID = /^\d{12}$/;
-const HOSTED_ZONE_ID = /^Z[A-Z0-9]{1,31}$/;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function optionalString(read: ContextReader, key: string): string | undefined {
   const value = read(key);
@@ -60,21 +57,16 @@ function optionalString(read: ContextReader, key: string): string | undefined {
   return value.trim();
 }
 
-function matching(key: string, value: string, pattern: RegExp, what: string): string {
-  if (!pattern.test(value)) throw new Error(`Context "${key}" is not ${what}: "${value}".`);
-  return value;
-}
-
 /** LAYER-4: the account must be named whenever credentials are present, and must match them. */
 function resolveAccount(
   read: ContextReader,
   credentialAccount: string | undefined,
 ): string | undefined {
   const raw = optionalString(read, "account");
-  const account =
-    raw === undefined
-      ? undefined
-      : matching("account", raw, ACCOUNT_ID, "a 12-digit AWS account id");
+  if (raw !== undefined && !ACCOUNT_ID.test(raw)) {
+    throw new Error(`Context "account" is not a 12-digit AWS account id: "${raw}".`);
+  }
+  const account = raw;
   if (credentialAccount !== undefined) {
     if (account === undefined) {
       throw new Error(
@@ -88,14 +80,6 @@ function resolveAccount(
     }
   }
   return account;
-}
-
-function resolveHostedZoneId(read: ContextReader): string {
-  const value = optionalString(read, "hostedZoneId");
-  if (value === undefined) {
-    throw new Error(`Name the ${DOMAIN.hostedZoneName} hosted zone with "-c hostedZoneId=<id>".`);
-  }
-  return matching("hostedZoneId", value, HOSTED_ZONE_ID, "a Route 53 hosted zone id");
 }
 
 function resolveSiteDir(read: ContextReader, baseDir: string): string {
@@ -118,14 +102,8 @@ export function loadSettings(
   env: NodeJS.ProcessEnv,
   baseDir: string,
 ): Settings {
-  const alertEmail = optionalString(read, "alertEmail");
   return {
     account: resolveAccount(read, env.CDK_DEFAULT_ACCOUNT),
     siteDir: resolveSiteDir(read, baseDir),
-    hostedZoneId: resolveHostedZoneId(read),
-    alertEmail:
-      alertEmail === undefined
-        ? undefined
-        : matching("alertEmail", alertEmail, EMAIL, "an email address"),
   };
 }

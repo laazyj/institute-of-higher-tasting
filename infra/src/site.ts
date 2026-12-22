@@ -62,16 +62,13 @@ export const SITE_CACHE_CONTROL = "public, max-age=0, s-maxage=86400, must-reval
 
 interface SiteOptions {
   readonly siteDir: string;
-  readonly alertEmail: string | undefined;
+  /** Where alarm notifications go. */
+  readonly alertEmail: string;
   /** The site's host name, a sub-domain of `zone`. */
   readonly domainName: string;
   /** The existing public hosted zone the site's records and certificate validation go in. */
   readonly zone: IHostedZone;
 }
-
-/** One alert topic for the site's alarms; its own delivery alarms have nowhere else to go. */
-const alertsTopic = () =>
-  createTopicBuilder().displayName("Institute of Higher Tasting alerts").recommendedAlarms(false);
 
 const bucket = ref("site", (r: BucketBuilderResult) => r.bucket);
 const distribution = ref("cdn", (r: DistributionBuilderResult) => r.distribution);
@@ -85,10 +82,11 @@ const distribution = ref("cdn", (r: DistributionBuilderResult) => r.distribution
 export function siteSystem({ siteDir, alertEmail, domainName, zone }: SiteOptions) {
   return compose(
     {
-      alerts:
-        alertEmail === undefined
-          ? alertsTopic()
-          : alertsTopic().addSubscription("email", new EmailSubscription(alertEmail)),
+      alerts: createTopicBuilder()
+        .displayName("Institute of Higher Tasting alerts")
+        // An alert topic whose subscriber is an inbox gains nothing from alarms it can't deliver.
+        .recommendedAlarms(false)
+        .addSubscription("email", new EmailSubscription(alertEmail)),
 
       site: createBucketBuilder(),
 

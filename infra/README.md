@@ -18,8 +18,18 @@ The game is a static site, so the hosting is small:
   through OpenID Connect, so no AWS keys exist anywhere. Only a job in this
   repository's `production` environment can assume it, and it can do nothing but
   assume CDK's deploy and file-publishing roles. Pull requests get no AWS access.
-  This stack is deployed once from a workstation and never by the pipeline, so CI
-  cannot change its own trust.
+  This stack is deployed once from a workstation and never by the pipeline.
+
+**What protects the account.** CDK's deploy role hands CloudFormation its
+execution role, which under a default bootstrap has administrator access. So a
+job that can assume the deploy role can, in effect, change anything in the
+account, including this role and the jasonduffett.net stacks. What keeps that to
+reviewed code is GitHub: the `production` environment accepts only `main`, `main`
+accepts only reviewed pull requests, and the environment's required reviewer
+approves each deploy. Set all three up in step 4 below. Nothing that runs
+dependency code holds AWS access: the deploy workflow builds and tests in a job
+with no OIDC permission, and installs the CDK app with install scripts disabled
+before it asks for a token.
 
 Both stacks are in `us-east-1`, where CloudFront needs its certificate and
 publishes its metrics, so nothing has to cross regions.
@@ -55,6 +65,9 @@ run build`), then:
 npx cdk synth -c hostedZoneId=Z0000000000000EXAMPLE
 ```
 
+With AWS credentials in your shell, also pass `-c account=<id>`: the app
+refuses to synthesize for credentials without naming the account they are for.
+
 ### Context
 
 The app reads these with `-c key=value`. None are committed: they are specific
@@ -69,7 +82,9 @@ to the AWS account.
 
 ## One-time AWS setup
 
-Done once, by the account owner, with administrator credentials for the account
+The site build (`npm run build` at the repo root, writing `dist/`) has to exist
+first: both the app and the deploy workflow need it. Then, done once, by the
+account owner, with administrator credentials for the account
 that holds the `jasonduffett.net` zone. Nobody else needs those credentials.
 
 1. **Bootstrap CDK in `us-east-1`**, unless it already is (the jasonduffett.net
@@ -102,9 +117,11 @@ that holds the `jasonduffett.net` zone. Nobody else needs those credentials.
    Read the IAM changes it prints before accepting. Note the `DeployRoleArn` output.
 
 4. **Configure GitHub** under the repository's _Settings_:
+   - _Branches_ (or _Rules_) → protect `main`: require a pull request with an
+     approving review before merging, and block force pushes.
    - _Environments_ → new environment **`production`**. Under _Deployment
-     branches and tags_ choose _Selected branches_ and add `main`. Optionally add
-     yourself as a required reviewer to approve each deploy.
+     branches and tags_ choose _Selected branches_ and add `main`, and add
+     yourself as a **required reviewer**, so each deploy waits for your approval.
    - In that environment, add the **secrets** `AWS_DEPLOY_ROLE_ARN` (the output
      above) and `ALERT_EMAIL` (optional), and the **variable** `HOSTED_ZONE_ID`.
      The alert address is a secret so that it never appears in this public

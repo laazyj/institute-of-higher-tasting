@@ -14,22 +14,31 @@ The game is a static site, so the hosting is small:
   A/AAAA records in the existing `jasonduffett.net` hosted zone; access logs; and
   alarms that email an alert address. Each deploy uploads the built site and
   clears the CloudFront cache.
-- **`InstituteOfHigherTastingCi`**: the IAM role GitHub Actions assumes to deploy,
-  through OpenID Connect, so no AWS keys exist anywhere. Only a job in this
-  repository's `production` environment can assume it, and it can do nothing but
-  assume CDK's deploy and file-publishing roles. Pull requests get no AWS access.
-  This stack is deployed once from a workstation and never by the pipeline.
+- **`InstituteOfHigherTastingCi`**: everything a deploy may do, deployed once
+  from a workstation with your own credentials and never by the pipeline:
+  - the IAM role GitHub Actions assumes, through OpenID Connect, so no AWS keys
+    exist anywhere. Only a job in this repository's `production` environment can
+    assume it, and it can do nothing but assume this app's CDK deploy and
+    file-publishing roles. Pull requests get no AWS access.
+  - the CloudFormation **execution policy** for this app's own CDK bootstrap
+    (qualifier `ihtasting`), in place of the AdministratorAccess a default
+    bootstrap gives CloudFormation. It reaches only the site's resources: names
+    CloudFormation generates from the site stack's name, DNS changes to
+    `institute.jasonduffett.net` and names under it, and its certificate,
+    distribution and alarms. Other CDK apps in the account keep their own
+    bootstrap, untouched.
+  - a **permissions boundary**. CloudFormation may create a role only with it
+    attached, and it caps every role at what the site upload needs, so a deploy
+    can't create its way to more access.
 
-**What protects the account.** CDK's deploy role hands CloudFormation its
-execution role, which under a default bootstrap has administrator access. So a
-job that can assume the deploy role can, in effect, change anything in the
-account, including this role and the jasonduffett.net stacks. What keeps that to
-reviewed code is GitHub: the `production` environment accepts only `main`, `main`
-accepts only reviewed pull requests, and the environment's required reviewer
-approves each deploy. Set all three up in step 4 below. Nothing that runs
-dependency code holds AWS access: the deploy workflow builds and tests in a job
-with no OIDC permission, and installs the CDK app with install scripts disabled
-before it asks for a token.
+**What protects the account.** A deploy can change only what the execution
+policy allows (see `src/deploy-permissions.ts`). Which code deploys is still
+GitHub's call: the `production` environment accepts only `main`, `main` accepts
+only reviewed pull requests, and the environment's required reviewer approves
+each deploy; set all three up in step 4 below. Nothing that runs dependency code
+holds AWS access: the deploy workflow builds and tests in a job with no OIDC
+permission, and installs the CDK app with install scripts disabled before it
+asks for a token.
 
 Both stacks are in `us-east-1`, where CloudFront needs its certificate and
 publishes its metrics, so nothing has to cross regions.
@@ -87,14 +96,7 @@ first: both the app and the deploy workflow need it. Then, done once, by the
 account owner, with administrator credentials for the account
 that holds the `jasonduffett.net` zone. Nobody else needs those credentials.
 
-1. **Bootstrap CDK in `us-east-1`**, unless it already is (the jasonduffett.net
-   app's certificate stack bootstraps it):
-
-   ```sh
-   npx cdk bootstrap aws://<account-id>/us-east-1
-   ```
-
-2. **Find the hosted zone id:**
+1. **Find the hosted zone id:**
 
    ```sh
    aws route53 list-hosted-zones-by-name --dns-name jasonduffett.net \
@@ -103,9 +105,10 @@ that holds the `jasonduffett.net` zone. Nobody else needs those credentials.
 
    Use the part after `/hostedzone/`.
 
-3. **Deploy the CI role.** Build the site first, since the app synthesizes both
-   stacks. The role uses the account's existing GitHub OIDC provider, which the
-   jasonduffett.net app owns (an account can hold only one).
+2. **Deploy the deploy permissions.** This stack uses your own credentials
+   directly, so it needs no bootstrap. Build the site first, since the app
+   synthesizes both stacks. The role uses the account's existing GitHub OIDC
+   provider, which the jasonduffett.net app owns (an account can hold only one).
 
    ```sh
    npm ci && npm run build          # at the repo root
@@ -114,7 +117,19 @@ that holds the `jasonduffett.net` zone. Nobody else needs those credentials.
      -c account=<account-id> -c hostedZoneId=<zone-id>
    ```
 
-   Read the IAM changes it prints before accepting. Note the `DeployRoleArn` output.
+   Read the IAM changes it prints before accepting. Note the `ExecutionPolicyArn`
+   and `DeployRoleArn` outputs.
+
+3. **Bootstrap CDK for this app** in `us-east-1`, under its own qualifier and
+   with the execution policy from step 2. This adds a second toolkit stack beside
+   the account's default one, which stays as it is.
+
+   ```sh
+   npx cdk bootstrap aws://<account-id>/us-east-1 \
+     --qualifier ihtasting \
+     --toolkit-stack-name CDKToolkit-InstituteOfHigherTasting \
+     --cloudformation-execution-policies <ExecutionPolicyArn>
+   ```
 
 4. **Configure GitHub** under the repository's _Settings_:
    - _Branches_ (or _Rules_) → protect `main`: require a pull request with an
@@ -132,6 +147,11 @@ that holds the `jasonduffett.net` zone. Nobody else needs those credentials.
 5. **Deploy:** push to `main`, or run the _deploy_ workflow by hand. The first
    deploy takes 10 to 20 minutes while the certificate validates and CloudFront
    provisions. Then confirm the subscription email from AWS Notifications.
+
+   The execution policy is written from the template, not yet proven against
+   AWS. If a deploy fails with `AccessDenied`, CloudFormation rolls back and its
+   events name the missing action: add it to `src/deploy-permissions.ts`, as
+   narrowly as it allows, and repeat step 2.
 
 Both stacks have termination protection on. To delete one, turn that off in the
 CloudFormation console first. The site bucket and its logs are retained on

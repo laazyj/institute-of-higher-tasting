@@ -1,19 +1,21 @@
-import { App } from "aws-cdk-lib";
+import { type App, CliCredentialsStackSynthesizer, DefaultStackSynthesizer } from "aws-cdk-lib";
 import { HostedZone } from "aws-cdk-lib/aws-route53";
 import { SnsAction } from "aws-cdk-lib/aws-cloudwatch-actions";
 
 import { createStackBuilder, tagPolicy, templateTextPolicy } from "@composurecdk/cloudformation";
 import { alarmActionsPolicy } from "@composurecdk/cloudwatch";
 import { ref } from "@composurecdk/core";
-import { githubActions } from "@composurecdk/iam";
+import { githubActions, permissionsBoundaryPolicy } from "@composurecdk/iam";
 import type { TopicBuilderResult } from "@composurecdk/sns";
 
 import { ciSystem } from "./ci.js";
-import { DOMAIN, GITHUB, REGION, loadSettings } from "./config.js";
+import { BOOTSTRAP, DOMAIN, GITHUB, REGION, loadSettings } from "./config.js";
 import { siteSystem } from "./site.js";
 
 export const SITE_STACK = "InstituteOfHigherTastingSite";
 export const CI_STACK = "InstituteOfHigherTastingCi";
+/** The prefix `@composurecdk/cloudwatch` gives the site stack's alarm names. */
+export const SITE_ALARM_PREFIX = "institute-of-higher-tasting-site/";
 
 /**
  * Builds every stack into `app` from its context, without synthesizing it, so
@@ -39,9 +41,11 @@ export function buildApp(app: App, processEnv: NodeJS.ProcessEnv, baseDir: strin
       .terminationProtection(true)
       .tag("project", GITHUB.repo);
 
-  const { stack: siteStack } = stack(
-    `${DOMAIN.domainName}: static site on S3 and CloudFront`,
-  ).build(app, SITE_STACK);
+  const { stack: siteStack } = stack(`${DOMAIN.domainName}: static site on S3 and CloudFront`)
+    .synthesizer(new DefaultStackSynthesizer({ qualifier: BOOTSTRAP.qualifier }))
+    .build(app, SITE_STACK);
+  // Every role the site creates carries the boundary the execution policy demands.
+  permissionsBoundaryPolicy(siteStack, { name: BOOTSTRAP.boundaryPolicyName });
   siteSystem({
     siteDir: settings.siteDir,
     alertEmail: settings.alertEmail,
@@ -52,13 +56,22 @@ export function buildApp(app: App, processEnv: NodeJS.ProcessEnv, baseDir: strin
     }),
   }).build(siteStack, "Site");
 
-  const { stack: ciStack } = stack(
-    `GitHub Actions deploy role for ${GITHUB.owner}/${GITHUB.repo}`,
-  ).build(app, CI_STACK);
+  // Deployed from a workstation with the owner's own credentials, before this
+  // app's CDK bootstrap exists, since it holds that bootstrap's execution policy.
+  const { stack: ciStack } = stack(`Deploy role and permissions for ${GITHUB.owner}/${GITHUB.repo}`)
+    .synthesizer(new CliCredentialsStackSynthesizer())
+    .build(app, CI_STACK);
   ciSystem({
     github: GITHUB,
     regions: [REGION],
     provider: githubActions.importProvider(ciStack, "GithubOidcProvider"),
+    deployScope: {
+      bootstrap: BOOTSTRAP,
+      stackName: SITE_STACK,
+      region: REGION,
+      domainName: DOMAIN.domainName,
+      alarmNamePrefix: SITE_ALARM_PREFIX,
+    },
   }).build(ciStack, "Ci");
 
   return app;

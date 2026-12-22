@@ -4,7 +4,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { constraints } from "@composurecdk/cloudformation";
 
-import { CI_STACK, SITE_STACK } from "../src/app.js";
+import { CI_STACK, SITE_ALARM_PREFIX, SITE_STACK } from "../src/app.js";
+import { BOOTSTRAP } from "../src/config.js";
 import { CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY, SITE_CACHE_CONTROL } from "../src/site.js";
 import { BASE_CONTEXT, TEST_ACCOUNT, TEST_ZONE_ID, testApp } from "./support.js";
 
@@ -266,7 +267,7 @@ describe("the app", () => {
       Effect: "Allow",
     };
     const bootstrapRole = (kind: string) =>
-      `arn:aws:iam::${TEST_ACCOUNT}:role/cdk-hnb659fds-${kind}-role-${TEST_ACCOUNT}-us-east-1`;
+      `arn:aws:iam::${TEST_ACCOUNT}:role/cdk-${BOOTSTRAP.qualifier}-${kind}-role-${TEST_ACCOUNT}-us-east-1`;
 
     it("trusts only the production environment of this repository, pinned by id", () => {
       expect(only(templates[CI_STACK], "AWS::IAM::Role").AssumeRolePolicyDocument).toEqual({
@@ -284,16 +285,123 @@ describe("the app", () => {
     });
 
     it("can only assume CDK's deploy and file-publishing roles in this account and region", () => {
-      expect(only(templates[CI_STACK], "AWS::IAM::Policy").PolicyDocument).toEqual({
-        Statement: [
-          {
-            Action: "sts:AssumeRole",
-            Effect: "Allow",
-            Resource: [bootstrapRole("deploy"), bootstrapRole("file-publishing")],
+      expect(all(templates[CI_STACK], "AWS::IAM::Policy").map((p) => p.PolicyDocument)).toEqual([
+        {
+          Statement: [
+            {
+              Action: "sts:AssumeRole",
+              Effect: "Allow",
+              Resource: [bootstrapRole("deploy"), bootstrapRole("file-publishing")],
+            },
+          ],
+          Version: "2012-10-17",
+        },
+      ]);
+    });
+  });
+  describe("deploy permissions", () => {
+    const iamArn = (resource: string) => ({
+      "Fn::Join": [
+        "",
+        ["arn:", { Ref: "AWS::Partition" }, ":iam::", { Ref: "AWS::AccountId" }, `:${resource}`],
+      ],
+    });
+    const BOUNDARY = iamArn(`policy/${BOOTSTRAP.boundaryPolicyName}`);
+    const SITE_ROLES = iamArn(`role/${SITE_STACK}-*`);
+    let execution: {
+      Effect: string;
+      Action: string | string[];
+      Resource: unknown;
+      Condition?: unknown;
+    }[];
+    beforeAll(() => {
+      const policies = all(templates[CI_STACK], "AWS::IAM::ManagedPolicy");
+      const policy = policies.find((p) => p.ManagedPolicyName === BOOTSTRAP.executionPolicyName);
+      execution = (policy?.PolicyDocument as { Statement: typeof execution }).Statement;
+    });
+
+    const actionsOf = (statement: (typeof execution)[number]) =>
+      ([] as string[]).concat(statement.Action);
+
+    it("never grants a whole service, or IAM beyond the site's own roles", () => {
+      const actions = execution.flatMap(actionsOf);
+      expect(actions.length).toBeGreaterThan(0);
+      expect(actions.filter((a) => a === "*" || (a.endsWith(":*") && a !== "s3:*"))).toEqual([]);
+      const iam = execution.filter((s) => actionsOf(s).some((a) => a.startsWith("iam:")));
+      expect(iam.length).toBeGreaterThan(0);
+      for (const statement of iam) expect(statement.Resource).toEqual(SITE_ROLES);
+    });
+
+    it("lets CloudFormation create or widen a role only with the boundary attached", () => {
+      expect(execution.filter((s) => actionsOf(s).includes("iam:CreateRole"))).toEqual([
+        {
+          Effect: "Allow",
+          Action: [
+            "iam:AttachRolePolicy",
+            "iam:CreateRole",
+            "iam:PutRolePermissionsBoundary",
+            "iam:PutRolePolicy",
+          ],
+          Resource: SITE_ROLES,
+          Condition: { StringEquals: { "iam:PermissionsBoundary": BOUNDARY } },
+        },
+      ]);
+    });
+
+    it("lets CloudFormation change only the site's DNS names", () => {
+      expect(
+        execution.filter((s) => actionsOf(s).includes("route53:ChangeResourceRecordSets")),
+      ).toEqual([
+        {
+          Effect: "Allow",
+          Action: "route53:ChangeResourceRecordSets",
+          Resource: {
+            "Fn::Join": ["", ["arn:", { Ref: "AWS::Partition" }, ":route53:::hostedzone/*"]],
           },
-        ],
-        Version: "2012-10-17",
-      });
+          Condition: {
+            "ForAllValues:StringLike": {
+              "route53:ChangeResourceRecordSetsNormalizedRecordNames": [
+                "institute.jasonduffett.net",
+                "*.institute.jasonduffett.net",
+              ],
+            },
+          },
+        },
+      ]);
+    });
+
+    it("gives every role in the site stack the boundary", () => {
+      const roles = all(templates[SITE_STACK], "AWS::IAM::Role");
+      expect(roles.length).toBeGreaterThan(0);
+      for (const role of roles) {
+        expect(role.PermissionsBoundary).toBe(
+          `arn:aws:iam::${TEST_ACCOUNT}:policy/${BOOTSTRAP.boundaryPolicyName}`,
+        );
+      }
+    });
+
+    // The execution policy scopes by the names CloudFormation generates, which start with the stack name.
+    it.each([
+      ["AWS::S3::Bucket", "BucketName"],
+      ["AWS::IAM::Role", "RoleName"],
+      ["AWS::Lambda::Function", "FunctionName"],
+      ["AWS::Logs::LogGroup", "LogGroupName"],
+      ["AWS::SNS::Topic", "TopicName"],
+    ])("leaves every %s name to CloudFormation", (type, nameProperty) => {
+      const resources = all(templates[SITE_STACK], type);
+      expect(resources.length).toBeGreaterThan(0);
+      for (const resource of resources) expect(resource[nameProperty]).toBeUndefined();
+    });
+
+    it("names every site alarm under the prefix the execution policy allows", () => {
+      const names = all(templates[SITE_STACK], "AWS::CloudWatch::Alarm").map((a) => a.AlarmName);
+      expect(names.length).toBeGreaterThan(0);
+      for (const name of names) expect(name).toMatch(new RegExp(`^${SITE_ALARM_PREFIX}`));
+    });
+
+    it("deploys the CI stack with the caller's own credentials, needing no bootstrap", () => {
+      const ci = templates[CI_STACK].toJSON() as { Parameters?: unknown; Rules?: unknown };
+      expect([ci.Parameters, ci.Rules]).toEqual([undefined, undefined]);
     });
   });
 });

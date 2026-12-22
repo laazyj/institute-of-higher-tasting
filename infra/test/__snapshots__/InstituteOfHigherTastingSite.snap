@@ -27,7 +27,7 @@
   },
   "Parameters": {
     "BootstrapVersion": {
-      "Default": "/cdk-bootstrap/hnb659fds/version",
+      "Default": "/cdk-bootstrap/ihtasting/version",
       "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]",
       "Type": "AWS::SSM::Parameter::Value<String>",
     },
@@ -43,7 +43,7 @@
           "arm64",
         ],
         "Code": {
-          "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+          "S3Bucket": "cdk-ihtasting-assets-111111111111-us-east-1",
           "S3Key": "<asset-hash>.zip",
         },
         "Environment": {
@@ -87,8 +87,8 @@
               ],
               "Effect": "Allow",
               "Resource": [
-                "arn:aws:s3:::cdk-hnb659fds-assets-111111111111-us-east-1",
-                "arn:aws:s3:::cdk-hnb659fds-assets-111111111111-us-east-1/*",
+                "arn:aws:s3:::cdk-ihtasting-assets-111111111111-us-east-1",
+                "arn:aws:s3:::cdk-ihtasting-assets-111111111111-us-east-1/*",
               ],
             },
             {
@@ -176,6 +176,7 @@
             ],
           },
         ],
+        "PermissionsBoundary": "arn:aws:iam::111111111111:policy/InstituteOfHigherTastingBoundary",
         "Tags": [
           {
             "Key": "project",
@@ -693,7 +694,7 @@
           ],
         },
         "SourceBucketNames": [
-          "cdk-hnb659fds-assets-111111111111-us-east-1",
+          "cdk-ihtasting-assets-111111111111-us-east-1",
         ],
         "SourceObjectKeys": [
           "<asset-hash>.zip",

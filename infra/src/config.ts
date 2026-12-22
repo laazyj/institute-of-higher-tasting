@@ -9,6 +9,17 @@ import { resolve } from "node:path";
 /** Every stack deploys here: CloudFront's certificate, metrics and v2 logs all live in us-east-1. */
 export const REGION = "us-east-1";
 
+/**
+ * This app has a CDK bootstrap of its own, under this qualifier, so that its
+ * CloudFormation execution policy can be narrowed to the site without touching
+ * other CDK apps in the account.
+ */
+export const BOOTSTRAP = {
+  qualifier: "ihtasting",
+  executionPolicyName: "InstituteOfHigherTastingCdkExecution",
+  boundaryPolicyName: "InstituteOfHigherTastingBoundary",
+} as const;
+
 /** The public GitHub repository allowed to deploy. Ids pin it against a name being re-registered. */
 export const GITHUB = {
   owner: "laazyj",

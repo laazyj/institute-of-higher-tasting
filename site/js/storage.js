@@ -4,6 +4,7 @@
 import { PAIRS } from './engine.js';
 
 export const STORAGE_KEY = 'ioht.party';
+export const MUSIC_KEY = 'ioht.music';
 export const SCHEMA_VERSION = 1;
 export const FILE_FORMAT = 'institute-of-higher-tasting/party';
 export const MODES = ['final', 'light', 'full'];
@@ -152,6 +153,25 @@ export function saveParty(party, storage) {
     return true;
   } catch {
     return false;
+  }
+}
+
+/* The music is on unless this browser was told otherwise. */
+export function loadMusicOn(storage) {
+  try {
+    storage ??= globalThis.localStorage;
+    return storage.getItem(MUSIC_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export function saveMusicOn(on, storage) {
+  try {
+    storage ??= globalThis.localStorage;
+    storage.setItem(MUSIC_KEY, on ? 'on' : 'off');
+  } catch {
+    // the choice then lasts until the page is closed
   }
 }
 

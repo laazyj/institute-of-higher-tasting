@@ -506,6 +506,44 @@ dialog::backdrop {
   background: #000a;
 }
 
+/* the music switch stays in the corner of every screen, above the stage */
+#music {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  z-index: 25;
+  width: 44px;
+  height: 44px;
+  padding: 9px;
+  border: 1px solid #e9d8b466;
+  border-radius: 50%;
+  background: #1a100ae6;
+  color: var(--cream);
+}
+#music svg {
+  display: block;
+  width: 100%;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+#music[aria-pressed='true'] .strike {
+  display: none;
+}
+#music[aria-pressed='false'] {
+  color: #b9a47e;
+}
+/* where the page is too narrow for a free corner, make room for it */
+@media (max-width: 1100px) {
+  .mast {
+    padding-right: 64px;
+  }
+  #stage #scene {
+    padding-top: 64px;
+  }
+}
+
 /* ---------- the stage (reveal) ---------- */
 #stage {
   position: fixed;

@@ -1,0 +1,991 @@
+{
+  "Description": "Deploy role and permissions for laazyj/institute-of-higher-tasting",
+  "Outputs": {
+    "DeployRoleArn": {
+      "Description": "Set as the GitHub Actions secret AWS_DEPLOY_ROLE_ARN.",
+      "Value": {
+        "Fn::GetAtt": [
+          "CideployRole54B62273",
+          "Arn",
+        ],
+      },
+    },
+    "ExecutionPolicyArn": {
+      "Description": "Pass to cdk bootstrap --cloudformation-execution-policies.",
+      "Value": {
+        "Ref": "CiexecutionPolicyB1F3D3DD",
+      },
+    },
+  },
+  "Resources": {
+    "CiboundaryPolicy36BCABA8": {
+      "Properties": {
+        "Description": "The most a role created by the Institute of Higher Tasting site stack may do",
+        "ManagedPolicyName": "InstituteOfHigherTastingBoundary",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "s3:GetBucket*",
+                "s3:GetObject*",
+                "s3:List*",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":s3:::cdk-ihtasting-assets-",
+                      {
+                        "Ref": "AWS::AccountId",
+                      },
+                      "-us-east-1",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":s3:::cdk-ihtasting-assets-",
+                      {
+                        "Ref": "AWS::AccountId",
+                      },
+                      "-us-east-1/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": [
+                "s3:Abort*",
+                "s3:DeleteObject*",
+                "s3:GetBucket*",
+                "s3:GetObject*",
+                "s3:List*",
+                "s3:PutObject*",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":s3:::instituteofhighertastingsite-*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":s3:::instituteofhighertastingsite-*/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": [
+                "cloudfront:CreateInvalidation",
+                "cloudfront:GetInvalidation",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":cloudfront::",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":distribution/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":logs:us-east-1:",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":log-group:InstituteOfHigherTastingSite-*:*",
+                  ],
+                ],
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+      },
+      "Type": "AWS::IAM::ManagedPolicy",
+    },
+    "CideployRole54B62273": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRoleWithWebIdentity",
+              "Condition": {
+                "StringEquals": {
+                  "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                  "token.actions.githubusercontent.com:job_workflow_ref": "laazyj/institute-of-higher-tasting/.github/workflows/deploy.yml@refs/heads/main",
+                  "token.actions.githubusercontent.com:ref": "refs/heads/main",
+                  "token.actions.githubusercontent.com:repository_id": "1505928484",
+                  "token.actions.githubusercontent.com:repository_owner_id": "762145",
+                },
+                "StringLike": {
+                  "token.actions.githubusercontent.com:sub": [
+                    "repo:laazyj/institute-of-higher-tasting:environment:production",
+                    "repo:*@762145/*@1505928484:environment:production",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Federated": {
+                  "Ref": "CioidcProvider618A93E0",
+                },
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "GitHub Actions deploy role for laazyj/institute-of-higher-tasting",
+        "MaxSessionDuration": 3600,
+        "Tags": [
+          {
+            "Key": "project",
+            "Value": "institute-of-higher-tasting",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "CideployRoleDefaultPolicy17D0268C": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Resource": "arn:aws:iam::111111111111:role/cdk-ihtasting-file-publishing-role-111111111111-us-east-1",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "CideployRoleDefaultPolicy17D0268C",
+        "Roles": [
+          {
+            "Ref": "CideployRole54B62273",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "CiexecutionPolicyB1F3D3DD": {
+      "Properties": {
+        "Description": "What CloudFormation may do when deploying the Institute of Higher Tasting site",
+        "ManagedPolicyName": "InstituteOfHigherTastingCdkExecution",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "ssm:GetParameters",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":ssm:us-east-1:",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":parameter/cdk-bootstrap/ihtasting/version",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": "s3:GetObject",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":s3:::cdk-ihtasting-assets-",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    "-us-east-1/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": "s3:*",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":s3:::instituteofhighertastingsite-*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":s3:::instituteofhighertastingsite-*/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": [
+                "s3:DeleteBucket",
+                "s3:DeletePublicAccessBlock",
+              ],
+              "Effect": "Deny",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":s3:::instituteofhighertastingsite-*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "iam:AttachRolePolicy",
+                "iam:CreateRole",
+                "iam:PutRolePermissionsBoundary",
+                "iam:PutRolePolicy",
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "iam:PermissionsBoundary": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition",
+                        },
+                        ":iam::",
+                        {
+                          "Ref": "AWS::AccountId",
+                        },
+                        ":policy/InstituteOfHigherTastingBoundary",
+                      ],
+                    ],
+                  },
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":iam::",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":role/InstituteOfHigherTastingSite-*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "iam:DeleteRole",
+                "iam:DeleteRolePolicy",
+                "iam:DetachRolePolicy",
+                "iam:GetRole",
+                "iam:GetRolePolicy",
+                "iam:PassRole",
+                "iam:TagRole",
+                "iam:UntagRole",
+                "iam:UpdateAssumeRolePolicy",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":iam::",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":role/InstituteOfHigherTastingSite-*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "lambda:CreateFunction",
+                "lambda:DeleteFunction",
+                "lambda:GetFunction",
+                "lambda:GetFunctionConfiguration",
+                "lambda:InvokeFunction",
+                "lambda:ListTags",
+                "lambda:TagResource",
+                "lambda:UntagResource",
+                "lambda:UpdateFunctionCode",
+                "lambda:UpdateFunctionConfiguration",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":lambda:us-east-1:",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":function:InstituteOfHigherTastingSite-*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "lambda:DeleteLayerVersion",
+                "lambda:GetLayerVersion",
+                "lambda:PublishLayerVersion",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":lambda:us-east-1:",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":layer:*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "logs:CreateLogGroup",
+                "logs:DeleteLogGroup",
+                "logs:DeleteRetentionPolicy",
+                "logs:ListTagsForResource",
+                "logs:PutRetentionPolicy",
+                "logs:TagResource",
+                "logs:UntagResource",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":logs:us-east-1:",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":log-group:InstituteOfHigherTastingSite-*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "logs:CreateDelivery",
+                "logs:DeleteDelivery",
+                "logs:DeleteDeliveryDestination",
+                "logs:DeleteDeliverySource",
+                "logs:GetDelivery",
+                "logs:GetDeliveryDestination",
+                "logs:GetDeliverySource",
+                "logs:ListTagsForResource",
+                "logs:PutDeliveryDestination",
+                "logs:PutDeliverySource",
+                "logs:TagResource",
+                "logs:UntagResource",
+                "logs:UpdateDeliveryConfiguration",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":logs:us-east-1:",
+                      {
+                        "Ref": "AWS::AccountId",
+                      },
+                      ":delivery-destination:*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":logs:us-east-1:",
+                      {
+                        "Ref": "AWS::AccountId",
+                      },
+                      ":delivery-source:*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":logs:us-east-1:",
+                      {
+                        "Ref": "AWS::AccountId",
+                      },
+                      ":delivery:*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": [
+                "logs:DescribeDeliveries",
+                "logs:DescribeDeliveryDestinations",
+                "logs:DescribeDeliverySources",
+                "logs:DescribeLogGroups",
+              ],
+              "Effect": "Allow",
+              "Resource": "*",
+            },
+            {
+              "Action": [
+                "cloudfront:AllowVendedLogDeliveryForResource",
+                "cloudfront:CreateDistribution",
+                "cloudfront:CreateOriginAccessControl",
+                "cloudfront:CreateResponseHeadersPolicy",
+                "cloudfront:DeleteDistribution",
+                "cloudfront:DeleteOriginAccessControl",
+                "cloudfront:DeleteResponseHeadersPolicy",
+                "cloudfront:GetDistribution",
+                "cloudfront:GetDistributionConfig",
+                "cloudfront:GetOriginAccessControl",
+                "cloudfront:GetResponseHeadersPolicy",
+                "cloudfront:ListTagsForResource",
+                "cloudfront:TagResource",
+                "cloudfront:UntagResource",
+                "cloudfront:UpdateDistribution",
+                "cloudfront:UpdateOriginAccessControl",
+                "cloudfront:UpdateResponseHeadersPolicy",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":cloudfront::",
+                      {
+                        "Ref": "AWS::AccountId",
+                      },
+                      ":distribution/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":cloudfront::",
+                      {
+                        "Ref": "AWS::AccountId",
+                      },
+                      ":origin-access-control/*",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":cloudfront::",
+                      {
+                        "Ref": "AWS::AccountId",
+                      },
+                      ":response-headers-policy/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": "acm:RequestCertificate",
+              "Condition": {
+                "ForAllValues:StringEquals": {
+                  "acm:DomainNames": [
+                    "institute.jasonduffett.net",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Resource": "*",
+            },
+            {
+              "Action": [
+                "acm:AddTagsToCertificate",
+                "acm:DeleteCertificate",
+                "acm:DescribeCertificate",
+                "acm:ListTagsForCertificate",
+                "acm:RemoveTagsFromCertificate",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":acm:us-east-1:",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":certificate/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "route53:ChangeResourceRecordSets",
+                "route53:GetHostedZone",
+                "route53:ListResourceRecordSets",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":route53:::hostedzone/",
+                    {
+                      "Fn::ImportValue": "InstituteOfHigherTastingZoneId",
+                    },
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": "route53:GetChange",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":route53:::change/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "sns:CreateTopic",
+                "sns:DeleteTopic",
+                "sns:GetSubscriptionAttributes",
+                "sns:GetTopicAttributes",
+                "sns:ListTagsForResource",
+                "sns:SetSubscriptionAttributes",
+                "sns:SetTopicAttributes",
+                "sns:Subscribe",
+                "sns:TagResource",
+                "sns:Unsubscribe",
+                "sns:UntagResource",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":sns:us-east-1:",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":InstituteOfHigherTastingSite-*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "cloudwatch:DeleteAlarms",
+                "cloudwatch:DescribeAlarms",
+                "cloudwatch:ListTagsForResource",
+                "cloudwatch:PutMetricAlarm",
+                "cloudwatch:TagResource",
+                "cloudwatch:UntagResource",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":cloudwatch:us-east-1:",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":alarm:institute-of-higher-tasting-site/*",
+                  ],
+                ],
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+      },
+      "Type": "AWS::IAM::ManagedPolicy",
+    },
+    "CioidcProvider618A93E0": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "ClientIdList": [
+          "sts.amazonaws.com",
+        ],
+        "Tags": [
+          {
+            "Key": "project",
+            "Value": "institute-of-higher-tasting",
+          },
+        ],
+        "Url": "https://token.actions.githubusercontent.com",
+      },
+      "Type": "AWS::IAM::OIDCProvider",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "CisiteDeployRole670BF20D": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::GetAtt": [
+                    "CideployRole54B62273",
+                    "Arn",
+                  ],
+                },
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Deploys the Institute of Higher Tasting site stack, and nothing else",
+        "MaxSessionDuration": 3600,
+        "Policies": [
+          {
+            "PolicyDocument": {
+              "Statement": [
+                {
+                  "Action": [
+                    "cloudformation:ContinueUpdateRollback",
+                    "cloudformation:CreateChangeSet",
+                    "cloudformation:DeleteChangeSet",
+                    "cloudformation:DescribeChangeSet",
+                    "cloudformation:DescribeStackEvents",
+                    "cloudformation:DescribeStacks",
+                    "cloudformation:ExecuteChangeSet",
+                    "cloudformation:GetTemplate",
+                    "cloudformation:GetTemplateSummary",
+                    "cloudformation:RollbackStack",
+                    "cloudformation:UpdateTerminationProtection",
+                  ],
+                  "Effect": "Allow",
+                  "Resource": [
+                    {
+                      "Fn::Join": [
+                        "",
+                        [
+                          "arn:",
+                          {
+                            "Ref": "AWS::Partition",
+                          },
+                          ":cloudformation:us-east-1:",
+                          {
+                            "Ref": "AWS::AccountId",
+                          },
+                          ":changeSet/cdk-deploy-change-set/*",
+                        ],
+                      ],
+                    },
+                    {
+                      "Fn::Join": [
+                        "",
+                        [
+                          "arn:",
+                          {
+                            "Ref": "AWS::Partition",
+                          },
+                          ":cloudformation:us-east-1:",
+                          {
+                            "Ref": "AWS::AccountId",
+                          },
+                          ":stack/InstituteOfHigherTastingSite/*",
+                        ],
+                      ],
+                    },
+                  ],
+                },
+                {
+                  "Action": "cloudformation:DescribeStacks",
+                  "Effect": "Allow",
+                  "Resource": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition",
+                        },
+                        ":cloudformation:us-east-1:",
+                        {
+                          "Ref": "AWS::AccountId",
+                        },
+                        ":stack/CDKToolkit-InstituteOfHigherTasting/*",
+                      ],
+                    ],
+                  },
+                },
+                {
+                  "Action": "iam:PassRole",
+                  "Effect": "Allow",
+                  "Resource": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition",
+                        },
+                        ":iam::",
+                        {
+                          "Ref": "AWS::AccountId",
+                        },
+                        ":role/cdk-ihtasting-cfn-exec-role-",
+                        {
+                          "Ref": "AWS::AccountId",
+                        },
+                        "-us-east-1",
+                      ],
+                    ],
+                  },
+                },
+                {
+                  "Action": [
+                    "ssm:GetParameter",
+                    "ssm:GetParameters",
+                  ],
+                  "Effect": "Allow",
+                  "Resource": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition",
+                        },
+                        ":ssm:us-east-1:",
+                        {
+                          "Ref": "AWS::AccountId",
+                        },
+                        ":parameter/cdk-bootstrap/ihtasting/version",
+                      ],
+                    ],
+                  },
+                },
+                {
+                  "Action": [
+                    "s3:GetBucket*",
+                    "s3:GetObject*",
+                    "s3:List*",
+                  ],
+                  "Effect": "Allow",
+                  "Resource": [
+                    {
+                      "Fn::Join": [
+                        "",
+                        [
+                          "arn:",
+                          {
+                            "Ref": "AWS::Partition",
+                          },
+                          ":s3:::cdk-ihtasting-assets-",
+                          {
+                            "Ref": "AWS::AccountId",
+                          },
+                          "-us-east-1",
+                        ],
+                      ],
+                    },
+                    {
+                      "Fn::Join": [
+                        "",
+                        [
+                          "arn:",
+                          {
+                            "Ref": "AWS::Partition",
+                          },
+                          ":s3:::cdk-ihtasting-assets-",
+                          {
+                            "Ref": "AWS::AccountId",
+                          },
+                          "-us-east-1/*",
+                        ],
+                      ],
+                    },
+                  ],
+                },
+                {
+                  "Action": "sts:GetCallerIdentity",
+                  "Effect": "Allow",
+                  "Resource": "*",
+                },
+              ],
+              "Version": "2012-10-17",
+            },
+            "PolicyName": "deploy",
+          },
+        ],
+        "RoleName": "InstituteOfHigherTastingSiteDeploy",
+        "Tags": [
+          {
+            "Key": "project",
+            "Value": "institute-of-higher-tasting",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+  },
+}

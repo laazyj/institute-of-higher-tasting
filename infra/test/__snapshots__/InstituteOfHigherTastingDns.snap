@@ -1,0 +1,44 @@
+{
+  "Description": "institute.jasonduffett.net: hosted zone",
+  "Outputs": {
+    "HostedZoneId": {
+      "Description": "The institute.jasonduffett.net hosted zone, imported by the site and CI stacks.",
+      "Export": {
+        "Name": "InstituteOfHigherTastingZoneId",
+      },
+      "Value": {
+        "Ref": "HostedZone",
+      },
+    },
+    "NameServers": {
+      "Description": "Delegate institute.jasonduffett.net to these with an NS record in its parent zone.",
+      "Value": {
+        "Fn::Join": [
+          ", ",
+          {
+            "Fn::GetAtt": [
+              "HostedZone",
+              "NameServers",
+            ],
+          },
+        ],
+      },
+    },
+  },
+  "Resources": {
+    "HostedZone": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "HostedZoneTags": [
+          {
+            "Key": "project",
+            "Value": "institute-of-higher-tasting",
+          },
+        ],
+        "Name": "institute.jasonduffett.net.",
+      },
+      "Type": "AWS::Route53::HostedZone",
+      "UpdateReplacePolicy": "Retain",
+    },
+  },
+}

@@ -245,6 +245,8 @@ function play(list) {
   $('stage').hidden = false;
   $('sbar').hidden = false;
   document.body.classList.add('staged');
+  // otherwise the button that opened the stage keeps the focus, and Space presses it again
+  $('snext').focus();
   draw(true);
 }
 function closeStage() {

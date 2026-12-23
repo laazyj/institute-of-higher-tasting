@@ -500,7 +500,8 @@ function dossierScene(g, i) {
         show();
         return;
       }
-      if (k === 1 && anim) music.sting();
+      // with reduced motion the page is there at once, so the fanfare skips to its chord
+      if (k === 1 && anim) music.sting(reduce ? STING_HIT : 0);
       if (k === 1 && anim && !reduce) {
         el.querySelector('.folder').classList.add('opened');
         later(show, STING_HIT * 1000); // the fanfare's big chord lands as the page appears

@@ -10,7 +10,7 @@ const STING_LEVEL = 0.9;
 /* `record` makes the looping AudioBuffer; give another one to change the tune. Fetching a file
    would also need `connect-src 'self'` in the CSP (scripts/csp.mjs, index.html and infra/). */
 export function createMusic({ on = true, record = (ctx) => recordLoop(ctx, theme()) } = {}) {
-  let ctx, volume;
+  let ctx, volume, loudspeaker;
 
   function build() {
     ctx = new AudioContext();
@@ -42,9 +42,10 @@ export function createMusic({ on = true, record = (ctx) => recordLoop(ctx, theme
     get on() {
       return on;
     },
-    /* call from a tap or a key press */
+    /* Call from a tap or a key press; harmless when already playing. It does not look at
+       ctx.state first, which can still say 'running' while a suspend is on its way. */
     wake() {
-      if (!on || playing()) return;
+      if (!on) return;
       if (!ctx) build();
       settle();
     },
@@ -53,18 +54,31 @@ export function createMusic({ on = true, record = (ctx) => recordLoop(ctx, theme
     toggle() {
       on = !on || !playing();
       if (on) this.wake();
-      else settle();
+      else {
+        // or the rest of a fanfare would be waiting, with the theme still ducked
+        loudspeaker?.disconnect();
+        volume.gain.cancelScheduledValues(0).setValueAtTime(THEME_LEVEL, ctx.currentTime);
+        settle();
+      }
     },
-    /* The fanfare skips the record player: the Institute switches on its good loudspeaker. */
-    sting() {
+    /* The fanfare skips the record player: the Institute switches on its good loudspeaker.
+       It can start part of the way in, and a new one replaces the last. */
+    sting(from = 0) {
       if (!playing()) return;
       const now = ctx.currentTime;
+      const start = now - from;
+      loudspeaker?.gain.setTargetAtTime(0, now, 0.01);
       volume.gain.cancelScheduledValues(now);
       volume.gain.setTargetAtTime(THEME_LEVEL * DUCKED, now, 0.12);
-      volume.gain.setTargetAtTime(THEME_LEVEL, now + STING_HIT + 1.4, 0.6);
-      const loudspeaker = new GainNode(ctx, { gain: STING_LEVEL });
+      volume.gain.setTargetAtTime(THEME_LEVEL, start + STING_HIT + 1.4, 0.6);
+      loudspeaker = new GainNode(ctx, { gain: STING_LEVEL });
       loudspeaker.connect(ctx.destination);
-      perform(ctx, loudspeaker, sting(), now);
+      perform(
+        ctx,
+        loudspeaker,
+        sting().filter((n) => n.at >= from),
+        start,
+      );
     },
   };
 }

@@ -37,6 +37,8 @@ function hash(s) {
   return h >>> 0;
 }
 const pick = (arr, seed) => arr[hash(seed) % arr.length];
+/* plain code-point order, so a party gives the same results on every device and locale */
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 const clamp = (x, a = -1, b = 1) => Math.max(a, Math.min(b, x));
 const fill = (t, o) => t.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? '');
@@ -46,6 +48,19 @@ const contrast = (r, k) => {
   const v = r.samples.map((s) => tag(s, k));
   return v.includes(1) && v.includes(-1);
 };
+const ORDINALS =
+  'first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth'.split(
+    ' ',
+  );
+/* ordinal(2) is 'Second'; past twenty it falls back to figures: '21st', '22nd', '111th' */
+function ordinal(n) {
+  if (n <= ORDINALS.length) return ORDINALS[n - 1][0].toUpperCase() + ORDINALS[n - 1].slice(1);
+  const tens = n % 100;
+  const suffix = tens > 10 && tens < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th';
+  return n + suffix;
+}
+/* 'a' or 'an' for a label such as 'Eighth-degree' or '80th-degree', by how it is said */
+const article = (s) => (/^([aeiou]|8|11th|18th)/i.test(s) ? 'an' : 'a');
 const listNames = (a) =>
   a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 
@@ -205,8 +220,7 @@ function analyze(S) {
       const l = LET[x.r.samples.indexOf(x.s)];
       pos[l] = (pos[l] || 0) + 1;
     });
-    const fav =
-      Object.entries(pos).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0] || null;
+    const fav = Object.entries(pos).sort((a, b) => b[1] - a[1] || cmp(a[0], b[0]))[0] || null;
     let cw = 0,
       cs = 0;
     for (const pair of PAIRS) {
@@ -287,22 +301,19 @@ function analyze(S) {
   // uniqueness: strongest signals claim first; nobody shares type plus ascendant
   const used = {};
   [...X]
-    .sort(
-      (a, b) => (b.cand[0]?.str || 0) - (a.cand[0]?.str || 0) || a.p.name.localeCompare(b.p.name),
-    )
+    .sort((a, b) => (b.cand[0]?.str || 0) - (a.cand[0]?.str || 0) || cmp(a.p.name, b.p.name))
     .forEach((g) => {
-      let c = g.cand.find((c) => !used[g.code + c.side]),
-        deg = 1;
-      if (!c) {
-        c = g.cand[0];
-        while (used[g.code + c.side + '#' + deg]) deg++;
-        used[g.code + c.side + '#' + deg] = 1;
-      }
-      used[g.code + c.side] = 1;
+      // each type plus side counts its holders: a second holder gets a second-degree ascendant.
+      // Once every side of a type is taken, the least-held side keeps the degrees low.
+      const held = (c) => used[g.code + c.side] || 0;
+      const c = g.cand.reduce((best, c) => (held(c) < held(best) ? c : best));
+      const deg = (used[g.code + c.side] = (used[g.code + c.side] || 0) + 1);
       g.asc = { ...c, degree: deg };
+      // the label tells apart every guest of the same type, on the dossier and the keepsake
+      g.ascLabel = deg > 1 ? `${ordinal(deg)}-degree ${c.side} ascendant` : `${c.side} ascendant`;
       g.ascText = fill(ASC[c.side], { ev: c.str ? modEvidence(g, c) : FAINT });
       if (deg > 1)
-        g.ascText += ` Indeed, a ${['', 'second', 'third', 'fourth', 'fifth'][deg] || 'further'}-degree ${c.side} ascendant, which is rare.`;
+        g.ascText += ` Indeed, ${article(g.ascLabel)} ${g.ascLabel[0].toLowerCase()}${g.ascLabel.slice(1)}, which is rare.`;
     });
   // relationships
   for (const g of X) {
@@ -322,7 +333,7 @@ function analyze(S) {
   }
   const vo = hash(seedBase);
   [...X]
-    .sort((a, b) => a.p.name.localeCompare(b.p.name))
+    .sort((a, b) => cmp(a.p.name, b.p.name))
     .forEach((g, i) => (g.verdict = VERDICTS[(vo + i) % VERDICTS.length]));
   for (const g of X) {
     g.evidence = evidence(g, seedBase);
@@ -600,6 +611,21 @@ const REMARKS = [
   ['generic2', () => 1, 'The subjects have spoken, mostly about {fav}.'],
   ['generic3', () => 1, '{fav} prevailed. The Institute has updated its files accordingly.'],
   ['generic4', () => 1, '{fav} took the round. The other samples have been offered counselling.'],
+  [
+    'deadlock',
+    (r) => !r.fav,
+    'The room could not agree. The Institute notes this without comment.',
+  ],
+  [
+    'deadlock2',
+    (r) => !r.fav,
+    'No sample could command a majority. The Institute blames the cutlery.',
+  ],
+  [
+    'deadlock3',
+    (r) => !r.fav,
+    'Deadlock. The samples have been placed in separate rooms until they can agree.',
+  ],
 ];
 function bulletins(S) {
   const used = new Set(),
@@ -627,6 +653,7 @@ function bulletins(S) {
     const cheap = votes.filter((v) => tag(v.s, 'price') < 0),
       pricey = votes.filter((v) => tag(v.s, 'price') > 0);
     const ctx = {
+      fav,
       unan: mx === n && n >= 2,
       split:
         votes.filter((v) => v.who.length).length === r.samples.length &&
@@ -671,8 +698,8 @@ function bulletins(S) {
       'generic3',
       'generic4',
     ]);
-    const grp = (id) =>
-      /^fav/.test(id) ? 'favtag' : /^generic/.test(id) ? 'generic' : id.replace(/\d$/, '');
+    const grp = (id) => (/^fav/.test(id) ? 'favtag' : id.replace(/\d$/, ''));
+    const lastResort = (id) => /^(generic|deadlock)/.test(id);
     const rem = [];
     for (const [id, test, txt] of REMARKS) {
       if (rem.length >= 3) break;
@@ -680,17 +707,18 @@ function bulletins(S) {
       if (id.startsWith('fav') || needFav.has(id)) {
         if (!fav) continue;
       }
-      if (/^generic/.test(id) && rem.length) continue;
+      if (lastResort(id) && rem.length) continue;
       if (!test(ctx)) continue;
       if (rem.some((x) => x.group === grp(id))) continue;
       used.add(id);
       rem.push({ id, group: grp(id), text: fill(txt, slots) });
     }
+    // every pooled remark is spent: the round number keeps this one unique within the party
     if (!rem.length)
       rem.push({
         text: fav
-          ? `${fav.what} took the round.`
-          : 'The room could not agree. The Institute notes this without comment.',
+          ? `${fav.what} took round ${ri}. The Institute has nothing further to add.`
+          : `Round ${ri} ended without agreement. The Institute has run out of remarks and is issuing a strongly worded silence.`,
       });
     out.push({ r, ri, votes, n, fav, remarks: rem.map((x) => x.text) });
   }
@@ -732,4 +760,5 @@ export {
   what,
   tag,
   hash,
+  ordinal,
 };

@@ -7,9 +7,9 @@ name: deploy
 # Only the AWS CDK command line runs with AWS credentials. The build job
 # installs and runs every npm package (the site build, the infra tests and the
 # CDK app that synthesizes the templates) with no id-token permission, and
-# hands over the synthesized cloud assembly. The deploy job installs packages
-# with their scripts disabled and deploys that assembly without running the
-# app. See infra/README.md for the setup.
+# hands over the synthesized cloud assembly. The deploy job deploys that
+# assembly without running the app. Both install packages with their install
+# scripts disabled. See infra/README.md for the setup.
 on:
   push:
     branches: [main]
@@ -43,13 +43,13 @@ jobs:
 
       - name: build the site
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npm run build
 
       - name: test and synthesize the infrastructure
         working-directory: infra
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npm test
           npx cdk synth --quiet --no-notices
 

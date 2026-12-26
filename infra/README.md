@@ -47,8 +47,9 @@ The game is a static site, so the hosting is small:
 **What protects the account.** A deploy can touch only the site stack, and can
 change only what the execution policy allows (see `src/deploy-permissions.ts`).
 Which code deploys is still GitHub's call: the `production` environment accepts
-only `main`, `main` accepts only reviewed pull requests, and the environment's
-required reviewer approves each deploy; set all three up in step 1 below. The
+only `main`, `main` accepts only pull requests that pass the required checks
+(no approving review is required), and the environment's required reviewer
+approves each deploy; set all three up in step 1 below. The
 role itself also requires the `deploy.yml` workflow on `main`. Only the AWS CDK
 command line runs with AWS credentials: the deploy workflow builds, tests and
 synthesizes in a job with no OIDC permission, then deploys the synthesized

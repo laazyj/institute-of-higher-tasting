@@ -25,6 +25,10 @@ account and no tracking.
 keep a copy or move it to another device, and _Load a backup file_ to bring it back.
 _Load the rehearsal party_ fills in six made-up guests and four rounds to try it out.
 
+**Music.** A 1960s library-music theme loops quietly, as if from a cheap record player, and a
+fanfare greets each dossier. Browsers only allow sound after a tap or a key press, so it starts
+on the first one. The button in the top right corner turns it off, and this browser remembers.
+
 ## Development
 
 You need Node.js 22 or later (CI uses the version in `.nvmrc`).
@@ -47,6 +51,9 @@ site/             the website source, served as is
   css/style.css   all styles (the CSP forbids inline styles, so there are none)
   js/app.js       screens, the reveal ceremony and event handling
   js/engine.js    scoring, types, awards and bulletin remarks (pure, no DOM)
+  js/score.js     the theme music and the reveal fanfare, as notes
+  js/synth.js     the instruments and the cheap-record-player effect
+  js/music.js     starting, looping and muting the music
   js/art.js       the engraving library: every illustration is an SVG string
   js/storage.js   saving to the browser and to backup files, with validation
   fonts/          self-hosted fonts and their licences

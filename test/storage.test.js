@@ -7,10 +7,12 @@ import {
   backupFileName,
   blankParty,
   cleanText,
+  loadMusicOn,
   loadParty,
   normalizeParty,
   partyFromFile,
   partyToFile,
+  saveMusicOn,
   saveParty,
 } from '../site/js/storage.js';
 
@@ -193,6 +195,8 @@ test('a browser that blocks storage altogether is tolerated', () => {
   try {
     assert.equal(loadParty(), null);
     assert.equal(saveParty(party()), false);
+    assert.equal(loadMusicOn(), true);
+    assert.doesNotThrow(() => saveMusicOn(false));
   } finally {
     delete globalThis.localStorage;
   }
@@ -205,4 +209,13 @@ test('a refusing browser is reported, not thrown', () => {
     },
   };
   assert.equal(saveParty(party(), full), false);
+});
+
+test('the music is on until it is switched off, and the choice is remembered', () => {
+  const storage = memoryStorage();
+  assert.equal(loadMusicOn(storage), true);
+  saveMusicOn(false, storage);
+  assert.equal(loadMusicOn(storage), false);
+  saveMusicOn(true, storage);
+  assert.equal(loadMusicOn(storage), true);
 });

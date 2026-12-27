@@ -3,18 +3,22 @@
    esc() before it is placed in HTML, and the SVG helpers in art.js escape their own text. */
 import * as ART from './art.js';
 import * as ENGINE from './engine.js';
+import { createMusic } from './music.js';
+import { STING_HIT } from './score.js';
 import {
   LIMITS,
   STORAGE_KEY,
   backupFileName,
   blankParty,
   cleanText,
+  loadMusicOn,
   loadParty,
   newId,
   newRound,
   newSample,
   partyFromFile,
   partyToFile,
+  saveMusicOn,
   saveParty,
 } from './storage.js';
 
@@ -498,9 +502,11 @@ function dossierScene(g, i) {
         show();
         return;
       }
+      // with reduced motion the page is there at once, so the fanfare skips to its chord
+      if (k === 1 && anim) music.sting(reduce ? STING_HIT : 0);
       if (k === 1 && anim && !reduce) {
         el.querySelector('.folder').classList.add('opened');
-        later(show, 1050);
+        later(show, STING_HIT * 1000); // the fanfare's big chord lands as the page appears
       } else show();
     },
   };
@@ -663,6 +669,21 @@ function replaceParty(next, hash, msg) {
   else location.hash = hash; // the hashchange listener routes
   toast(msg, true);
 }
+
+/* ---------- music ---------- */
+const music = createMusic({ on: loadMusicOn() });
+const showMusic = () => $('music').setAttribute('aria-pressed', music.on);
+showMusic();
+$('music').onclick = (e) => {
+  music.toggle();
+  saveMusicOn(music.on);
+  showMusic();
+  // give the space bar back to the ceremony after a tap; keyboard users keep their place
+  if (e.detail) $('music').blur();
+};
+/* the first tap or key press anywhere else starts it; capturing, because the seal stops its click */
+for (const kind of ['click', 'keydown'])
+  addEventListener(kind, (e) => e.target.closest?.('#music') || music.wake(), true);
 
 /* ---------- events ---------- */
 document.addEventListener('click', async (e) => {

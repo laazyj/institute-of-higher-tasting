@@ -36,10 +36,11 @@ The game is a static site, so the hosting is small:
     bootstrap gives CloudFormation. It reaches names CloudFormation generates
     from the site stack's name, DNS changes in the site's zone to
     `institute.jasonduffett.net` and names under it, and the site's certificate
-    and alarms. One gap remains: CloudFront puts no names in its ARNs, so it may
-    update any distribution, response headers policy or origin access control in
-    the account. Distributions will be limited by tag once the first deploy has
-    shown how CloudFormation tags them.
+    and alarms. CloudFront puts no names in its ARNs, so distributions are
+    reached by the `project` tag instead: a deploy can only create one that
+    carries it, and only change, tag or delete one that already does. Response
+    headers policies and origin access controls take no tags, so those still
+    reach every one in the account, which holds only this site.
   - a **permissions boundary**. CloudFormation may create a role only with it
     attached, and it caps every role at what the site upload needs, so a deploy
     can't create its way to more access.
@@ -142,19 +143,18 @@ those credentials. The site build (`npm run build` at the repo root, writing
    `ExecutionPolicyArn` and `DeployRoleArn` outputs.
 
 3. **Delegate the name.** The `jasonduffett.net` zone is managed by the CDK app
-   in [`laazyj/jasonduffett.net`](https://github.com/laazyj/jasonduffett.net), in
-   its own account. Put the four `NameServers` from step 2 in the `institute`
+   in [`laazyj/jasonduffett.net`](https://github.com/laazyj/jasonduffett.net),
+   in its own account. Put the four `NameServers` from step 2 in the `institute`
    `NS` record in that repository's `packages/cdk/src/zone-records.ts`. Merging
-   the change to `main` there deploys it; don't add the record in the console, or
-   that deploy fails because the record already exists. Check it with
+   the change to `main` there deploys it; don't add the record in the console,
+   or that deploy fails because the record already exists. Check it with
    `dig +short NS institute.jasonduffett.net` before deploying the site: the
    certificate can't validate until the delegation answers. (Automating this
    with a cross-account delegation role was considered and left out: it would
    give this account standing write access to the parent zone.)
 
    The zone is retained and its logical id pinned, so its name servers don't
-   change. If it is ever recreated, update that record to the new
-   `NameServers`.
+   change. If it is ever recreated, update that record to the new `NameServers`.
 
 4. **Bootstrap CDK for this app** in `us-east-1`, under its own qualifier and
    with the execution policy from step 2. Run it from `infra/`: `cdk.json` names

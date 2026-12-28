@@ -41,6 +41,9 @@ export const GITHUB = {
   workflow: ".github/workflows/deploy.yml",
 } as const;
 
+/** Every resource is tagged with it, and the deploy reaches CloudFront distributions by it. */
+export const PROJECT_TAG = { key: "project", value: GITHUB.repo } as const;
+
 /** The site's address, with a hosted zone of its own in this account (see dns.ts). */
 export const DOMAIN = {
   domainName: "institute.jasonduffett.net",

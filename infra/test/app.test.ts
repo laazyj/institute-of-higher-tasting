@@ -12,7 +12,7 @@ import {
   SITE_PARAMETERS,
   SITE_STACK,
 } from "../src/app.js";
-import { BOOTSTRAP, DOMAIN, SITE_DEPLOY_ROLE_ARN } from "../src/config.js";
+import { BOOTSTRAP, DOMAIN, PROJECT_TAG, SITE_DEPLOY_ROLE_ARN } from "../src/config.js";
 import { CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY, SITE_CACHE_CONTROL } from "../src/site.js";
 import { TEST_ACCOUNT, testApp } from "./support.js";
 
@@ -477,6 +477,36 @@ describe("the app", () => {
           ],
           Resource: SITE_ROLES,
           Condition: { StringEquals: { "iam:PermissionsBoundary": BOUNDARY } },
+        },
+      ]);
+    });
+
+    it("lets CloudFormation reach only CloudFront distributions with the project tag", () => {
+      const distributions = execution.filter((s) =>
+        JSON.stringify(s.Resource).includes(":distribution/"),
+      );
+      const tag = PROJECT_TAG.key;
+      expect(distributions).toEqual([
+        {
+          Effect: "Allow",
+          Action: "cloudfront:CreateDistribution",
+          Resource: expect.anything() as unknown,
+          Condition: { StringEquals: { [`aws:RequestTag/${tag}`]: PROJECT_TAG.value } },
+        },
+        {
+          Effect: "Allow",
+          Action: [
+            "cloudfront:AllowVendedLogDeliveryForResource",
+            "cloudfront:DeleteDistribution",
+            "cloudfront:GetDistribution",
+            "cloudfront:GetDistributionConfig",
+            "cloudfront:ListTagsForResource",
+            "cloudfront:TagResource",
+            "cloudfront:UntagResource",
+            "cloudfront:UpdateDistribution",
+          ],
+          Resource: expect.anything() as unknown,
+          Condition: { StringEquals: { [`aws:ResourceTag/${tag}`]: PROJECT_TAG.value } },
         },
       ]);
     });

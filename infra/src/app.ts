@@ -21,13 +21,19 @@ import { dnsSystem } from "./dns.js";
 import { BOOTSTRAP, SITE_DEPLOY_ROLE_ARN, DOMAIN, GITHUB, REGION, loadSettings } from "./config.js";
 import { siteSystem } from "./site.js";
 
-export const SITE_STACK = "InstituteOfHigherTastingSite";
+/**
+ * Short on purpose. CloudFormation names the roles, functions and buckets it
+ * generates `<stack>-<logical id>-<suffix>`, and cuts a long stack name short
+ * to fit (a role got `InstituteOfHigherTastingS-…`), which would break the
+ * execution policy's `<stack>-*` patterns. A test keeps it short.
+ */
+export const SITE_STACK = "InstituteSite";
 export const CI_STACK = "InstituteOfHigherTastingCi";
 export const DNS_STACK = "InstituteOfHigherTastingDns";
 /** The hosted zone's pinned logical id in the DNS stack. */
 export const DNS_ZONE_LOGICAL_ID = "HostedZone";
 /** The prefix `@composurecdk/cloudwatch` gives the site stack's alarm names. */
-export const SITE_ALARM_PREFIX = "institute-of-higher-tasting-site/";
+export const SITE_ALARM_PREFIX = "institute-site/";
 /** The site stack's deploy-time parameters: `cdk deploy --parameters <name>=<value>`. */
 export const SITE_PARAMETERS = { alertEmail: "AlertEmail" } as const;
 

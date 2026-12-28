@@ -7,7 +7,7 @@
 set -euo pipefail
 
 assembly=${1:?usage: smoke-test.sh <cloud assembly dir>}
-template="$assembly/InstituteOfHigherTastingSite.template.json"
+template="$assembly/InstituteSite.template.json"
 headers_policy='.Resources[] | select(.Type == "AWS::CloudFront::ResponseHeadersPolicy")
   | .Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig'
 

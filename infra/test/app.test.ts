@@ -77,6 +77,12 @@ describe("the app", () => {
     expect([stack.region, stack.terminationProtection]).toEqual(["us-east-1", true]);
   });
 
+  // CloudFormation cuts long stack names short in the names it generates (a
+  // role got 25 characters), and the execution policy matches `<stack>-*`.
+  it("keeps the site stack's name short enough to survive in generated names", () => {
+    expect(SITE_STACK.length).toBeLessThanOrEqual(20);
+  });
+
   it("deploys the DNS and CI stacks to the named account", () => {
     expect(([DNS_STACK, CI_STACK] as const).map((name) => stackOf(app, name).account)).toEqual([
       TEST_ACCOUNT,

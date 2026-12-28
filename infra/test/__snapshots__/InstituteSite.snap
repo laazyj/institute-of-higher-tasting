@@ -292,7 +292,7 @@
             "ResponseHeadersPolicyId": {
               "Ref": "SitecdnResponseHeaders768B0F18",
             },
-            "TargetOriginId": "InstituteOfHigherTastingSiteSitecdnOrigin1557C664F",
+            "TargetOriginId": "InstituteSiteSitecdnOrigin1F04712F9",
             "ViewerProtocolPolicy": "redirect-to-https",
           },
           "DefaultRootObject": "index.html",
@@ -307,7 +307,7 @@
                   "RegionalDomainName",
                 ],
               },
-              "Id": "InstituteOfHigherTastingSiteSitecdnOrigin1557C664F",
+              "Id": "InstituteSiteSitecdnOrigin1F04712F9",
               "OriginAccessControlId": {
                 "Fn::GetAtt": [
                   "SitecdnOrigin1S3OriginAccessControlC6B0A484",
@@ -345,7 +345,7 @@
           },
         ],
         "AlarmDescription": "CloudFront distribution 5xx error rate is elevated. Threshold: > 5% in 1 minute.",
-        "AlarmName": "institute-of-higher-tasting-site/site/cdn/error-rate",
+        "AlarmName": "institute-site/site/cdn/error-rate",
         "ComparisonOperator": "GreaterThanThreshold",
         "DatapointsToAlarm": 5,
         "Dimensions": [
@@ -389,7 +389,7 @@
             "Arn",
           ],
         },
-        "DeliverySourceName": "InstituteOfHigherTastingSiteSitecdnLogDelivery7175F0A1",
+        "DeliverySourceName": "InstituteSiteSitecdnLogDelivery34098E33",
         "Tags": [
           {
             "Key": "project",
@@ -508,7 +508,7 @@
                         {
                           "Ref": "AWS::AccountId",
                         },
-                        ":delivery-source:InstituteOfHigherTastingSiteSitecdnLogDelivery7175F0A1",
+                        ":delivery-source:InstituteSiteSitecdnLogDelivery34098E33",
                       ],
                     ],
                   },
@@ -554,7 +554,7 @@
             "Arn",
           ],
         },
-        "Name": "InstituteOfHigherTastiteSitecdnLogDelivery7175F0A1-eafd8449",
+        "Name": "InstituteSiteSitecdnLogDelivery34098E33-eafd8449",
         "OutputFormat": "w3c",
         "Tags": [
           {
@@ -568,7 +568,7 @@
     "SitecdnLogDeliverySource41B5E5C3": {
       "Properties": {
         "LogType": "ACCESS_LOGS",
-        "Name": "InstituteOfHigherTastingSiteSitecdnLogDelivery7175F0A1",
+        "Name": "InstituteSiteSitecdnLogDelivery34098E33",
         "ResourceArn": {
           "Fn::Join": [
             "",
@@ -600,7 +600,7 @@
     "SitecdnOrigin1S3OriginAccessControlC6B0A484": {
       "Properties": {
         "OriginAccessControlConfig": {
-          "Name": "InstituteOfHigherTastingSiteOrigin1S3OriginAccessControl022E85F7",
+          "Name": "InstituteSiteSitecdnOrigin1S3OriginAccessControl91E46D4D",
           "OriginAccessControlOriginType": "s3",
           "SigningBehavior": "always",
           "SigningProtocol": "sigv4",
@@ -631,7 +631,7 @@
               },
             ],
           },
-          "Name": "InstituteOfHigherTastingSiteSitecdnResponseHeadersE7DD4EB9",
+          "Name": "InstituteSiteSitecdnResponseHeadersF7EA05EF",
           "SecurityHeadersConfig": {
             "ContentSecurityPolicy": {
               "ContentSecurityPolicy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
@@ -674,7 +674,7 @@
         "Tags": [
           {
             "Key": "Name",
-            "Value": "InstituteOfHigherTastingSite/Site--cert",
+            "Value": "InstituteSite/Site--cert",
           },
           {
             "Key": "project",
@@ -693,7 +693,7 @@
           },
         ],
         "AlarmDescription": "ACM certificate is approaching expiry. Threshold: <= 45 days remaining.",
-        "AlarmName": "institute-of-higher-tasting-site/site/cert/days-to-expiry",
+        "AlarmName": "institute-site/site/cert/days-to-expiry",
         "ComparisonOperator": "LessThanOrEqualToThreshold",
         "DatapointsToAlarm": 1,
         "Dimensions": [
@@ -869,7 +869,7 @@
         },
         "Tags": [
           {
-            "Key": "aws-cdk:cr-owned:e5a1d4d4",
+            "Key": "aws-cdk:cr-owned:09bf739f",
             "Value": "true",
           },
           {

@@ -7,11 +7,11 @@ it; the rule ids in comments (`LAYER-4`, `VOCAB-2`, ...) refer to it.
 
 The game is a static site, so the hosting is small:
 
-- **`InstituteOfHigherTastingSite`**: a private, versioned S3 bucket that only
-  the CloudFront distribution can read (origin access control); CloudFront
-  serving `https://institute.jasonduffett.net` over HTTPS only (TLS 1.2+), with
-  strict security headers including a `Content-Security-Policy`; the certificate
-  and A/AAAA records in the site's own hosted zone; access logs; and alarms that
+- **`InstituteSite`**: a private, versioned S3 bucket that only the CloudFront
+  distribution can read (origin access control); CloudFront serving
+  `https://institute.jasonduffett.net` over HTTPS only (TLS 1.2+), with strict
+  security headers including a `Content-Security-Policy`; the certificate and
+  A/AAAA records in the site's own hosted zone; access logs; and alarms that
   email an alert address. Each deploy uploads the built site and clears the
   CloudFront cache.
 - **`InstituteOfHigherTastingDns`**: the public hosted zone for
@@ -47,13 +47,12 @@ The game is a static site, so the hosting is small:
 **What protects the account.** A deploy can touch only the site stack, and can
 change only what the execution policy allows (see `src/deploy-permissions.ts`).
 Which code deploys is still GitHub's call: the `production` environment accepts
-only `main`, `main` accepts only pull requests that pass the required checks
-(no approving review is required), and the environment's required reviewer
-approves each deploy; set all three up in step 1 below. The
-role itself also requires the `deploy.yml` workflow on `main`. Only the AWS CDK
-command line runs with AWS credentials: the deploy workflow builds, tests and
-synthesizes in a job with no OIDC permission, then deploys the synthesized
-templates without running the app.
+only `main`, `main` accepts only pull requests that pass the required checks (no
+approving review is required), and the environment's required reviewer approves
+each deploy; set all three up in step 1 below. The role itself also requires the
+`deploy.yml` workflow on `main`. Only the AWS CDK command line runs with AWS
+credentials: the deploy workflow builds, tests and synthesizes in a job with no
+OIDC permission, then deploys the synthesized templates without running the app.
 
 Every stack is in `us-east-1`, where CloudFront needs its certificate and
 publishes its metrics, so nothing has to cross regions.
@@ -183,6 +182,12 @@ those credentials. The site build (`npm run build` at the repo root, writing
    AWS. If a deploy fails with `AccessDenied`, CloudFormation rolls back and its
    events name the missing action: add it to `src/deploy-permissions.ts`, as
    narrowly as it allows, and redeploy the CI stack as in step 2.
+
+   A first deploy that fails ends in `ROLLBACK_FAILED` if CloudFormation can't
+   clean up what it made. Then, in the CloudFormation console, turn off the site
+   stack's termination protection and delete it, choosing to retain any resource
+   it can't delete; delete those leftovers (and the retained, empty buckets and
+   log group) by hand before deploying again.
 
 Every stack has termination protection on. To delete one, turn that off in the
 CloudFormation console first. The site bucket and its logs are retained on

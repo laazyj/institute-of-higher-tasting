@@ -86,7 +86,7 @@
                       {
                         "Ref": "AWS::Partition",
                       },
-                      ":s3:::instituteofhighertastingsite-*",
+                      ":s3:::institutesite-*",
                     ],
                   ],
                 },
@@ -98,7 +98,7 @@
                       {
                         "Ref": "AWS::Partition",
                       },
-                      ":s3:::instituteofhighertastingsite-*/*",
+                      ":s3:::institutesite-*/*",
                     ],
                   ],
                 },
@@ -145,7 +145,7 @@
                     {
                       "Ref": "AWS::AccountId",
                     },
-                    ":log-group:InstituteOfHigherTastingSite-*:*",
+                    ":log-group:InstituteSite-*:*",
                   ],
                 ],
               },
@@ -278,7 +278,7 @@
                       {
                         "Ref": "AWS::Partition",
                       },
-                      ":s3:::instituteofhighertastingsite-*",
+                      ":s3:::institutesite-*",
                     ],
                   ],
                 },
@@ -290,7 +290,7 @@
                       {
                         "Ref": "AWS::Partition",
                       },
-                      ":s3:::instituteofhighertastingsite-*/*",
+                      ":s3:::institutesite-*/*",
                     ],
                   ],
                 },
@@ -310,7 +310,7 @@
                     {
                       "Ref": "AWS::Partition",
                     },
-                    ":s3:::instituteofhighertastingsite-*",
+                    ":s3:::institutesite-*",
                   ],
                 ],
               },
@@ -355,7 +355,7 @@
                     {
                       "Ref": "AWS::AccountId",
                     },
-                    ":role/InstituteOfHigherTastingSite-*",
+                    ":role/InstituteSite-*",
                   ],
                 ],
               },
@@ -385,7 +385,7 @@
                     {
                       "Ref": "AWS::AccountId",
                     },
-                    ":role/InstituteOfHigherTastingSite-*",
+                    ":role/InstituteSite-*",
                   ],
                 ],
               },
@@ -416,7 +416,7 @@
                     {
                       "Ref": "AWS::AccountId",
                     },
-                    ":function:InstituteOfHigherTastingSite-*",
+                    ":function:InstituteSite-*",
                   ],
                 ],
               },
@@ -468,7 +468,7 @@
                     {
                       "Ref": "AWS::AccountId",
                     },
-                    ":log-group:InstituteOfHigherTastingSite-*",
+                    ":log-group:InstituteSite-*",
                   ],
                 ],
               },
@@ -727,7 +727,7 @@
                     {
                       "Ref": "AWS::AccountId",
                     },
-                    ":InstituteOfHigherTastingSite-*",
+                    ":InstituteSite-*",
                   ],
                 ],
               },
@@ -754,7 +754,7 @@
                     {
                       "Ref": "AWS::AccountId",
                     },
-                    ":alarm:institute-of-higher-tasting-site/*",
+                    ":alarm:institute-site/*",
                   ],
                 ],
               },
@@ -851,7 +851,7 @@
                           {
                             "Ref": "AWS::AccountId",
                           },
-                          ":stack/InstituteOfHigherTastingSite/*",
+                          ":stack/InstituteSite/*",
                         ],
                       ],
                     },

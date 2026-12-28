@@ -2,7 +2,7 @@
   "name": "institute-of-higher-tasting-infra",
   "version": "0.0.0",
   "private": true,
-  "description": "AWS hosting for the Institute of Higher Tasting: S3 + CloudFront, described with composureCDK.",
+  "description": "AWS hosting for The Institute for Palate Psychometrics: S3 + CloudFront, described with composureCDK.",
   "type": "module",
   "engines": {
     "node": ">=22"

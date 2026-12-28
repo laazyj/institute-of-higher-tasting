@@ -159,12 +159,12 @@ test('anything else is refused as a backup file', async () => {
 
 test('backup file names are safe and dated', () => {
   const now = new Date('2026-12-31T20:00:00Z');
-  assert.equal(backupFileName(party(), now), 'whoamireally-christmas-tasting-2026-12-31.json');
+  assert.equal(backupFileName(party(), now), 'institute-christmas-tasting-2026-12-31.json');
   assert.equal(
     backupFileName({ party: '../../etc/passwd' }, now),
-    'whoamireally-etc-passwd-2026-12-31.json',
+    'institute-etc-passwd-2026-12-31.json',
   );
-  assert.equal(backupFileName({ party: '' }, now), 'whoamireally-party-2026-12-31.json');
+  assert.equal(backupFileName({ party: '' }, now), 'institute-party-2026-12-31.json');
 });
 
 test('save and load go through browser storage and tolerate damage', () => {

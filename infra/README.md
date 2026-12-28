@@ -1,6 +1,6 @@
 # Infrastructure
 
-The AWS hosting for the Institute of Higher Tasting, described with
+The AWS hosting for The Institute for Palate Psychometrics, described with
 [composureCDK](https://github.com/laazyj/composureCDK). Before changing it, read
 `docs/agent-rules.md` in the installed `@composurecdk/core` package and follow
 it; the rule ids in comments (`LAYER-4`, `VOCAB-2`, ...) refer to it.

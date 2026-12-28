@@ -144,14 +144,6 @@ input:focus {
     serif;
   color: #f6ead0;
 }
-.mast p {
-  margin: 2px 0 0;
-  font:
-    400 15px 'IM Fell English SC',
-    serif;
-  letter-spacing: 0.04em;
-  color: #cdb894;
-}
 nav {
   max-width: 980px;
   margin: 14px auto 0;

@@ -2,7 +2,7 @@
   "name": "institute-of-higher-tasting",
   "version": "1.0.0",
   "private": true,
-  "description": "WhoAmIReally? A blind-tasting party game that turns favourite picks into satirical personality dossiers.",
+  "description": "A blind-tasting party game that turns favourite picks into satirical personality dossiers.",
   "license": "MIT",
   "type": "module",
   "engines": {

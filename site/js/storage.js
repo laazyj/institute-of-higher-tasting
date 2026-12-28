@@ -206,5 +206,5 @@ export function backupFileName(party, now = new Date()) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 40);
-  return `whoamireally-${slug || 'party'}-${now.toISOString().slice(0, 10)}.json`;
+  return `institute-${slug || 'party'}-${now.toISOString().slice(0, 10)}.json`;
 }

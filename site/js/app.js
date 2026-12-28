@@ -22,6 +22,9 @@ import {
   saveParty,
 } from './storage.js';
 
+/* The full name; index.html has it too. The only short form is 'The Institute'. */
+const INSTITUTE = 'The Institute for Palate Psychometrics';
+
 const $ = (id) => document.getElementById(id);
 const { esc } = ART;
 const { PAIRS, LET } = ENGINE;
@@ -329,14 +332,14 @@ function type(el, anim) {
   tick();
 }
 const letterhead = (h) =>
-  `<div class="letterhead">${ART.crest()}<div><p>The Institute for Palate Psychometrics</p><h2>${h}</h2></div></div>`;
+  `<div class="letterhead">${ART.crest()}<div><p>${INSTITUTE}</p><h2>${h}</h2></div></div>`;
 
 function titleScene(A) {
   return {
     steps: 1,
     label: () => 'Begin',
     html: () => `<article class="sheet paper title-card"><div class="crestbig">${ART.crest()}</div>
-  <p class="fell presents">The Institute for Palate Psychometrics presents</p>
+  <p class="fell presents">${INSTITUTE} presents</p>
   <h1>${esc(S.party || 'An evening of assessment')}</h1>
   <p>${A.X.length} subjects · ${S.rounds.length} rounds · no appeals</p>
   <p class="small">Subjects are asked to remain seated while their characters are determined.</p></article>`,
@@ -412,7 +415,7 @@ function keepsake(g, i) {
    <div class="kp">${plateFor(g, i, true)}</div>
    <div class="ka">${ART.emblem(ENGINE.SIDE_EMBLEM[g.asc.side], 30)}${esc(g.ascLabel)}</div>
    <div class="ks">${g.stats.map((s) => `<div>${s.name}<b>${s.value}</b>${s.mod >= 0 ? '+' : ''}${s.mod}</div>`).join('')}</div>
-   <div class="kf">${g.mate ? `Soulmate: ${esc(g.mate.g.p.name)} · ` : ''}${esc(S.party || 'The Institute for Palate Psychometrics')}</div></div>`;
+   <div class="kf">${g.mate ? `Soulmate: ${esc(g.mate.g.p.name)} · ` : ''}${esc(S.party || INSTITUTE)}</div></div>`;
 }
 function dossierScene(g, i) {
   const name = esc(g.p.name),
@@ -437,7 +440,7 @@ function dossierScene(g, i) {
       .join('');
     return [
       `<div class="folder-wrap"><div class="folder"><div class="back"></div><div class="front"><div class="ftab">Case No. ${caseNo(i)}</div>
-     <div class="flabel"><p>The Institute for Palate Psychometrics</p><p class="who">Subject: ${name}</p><p>Assessment of gustatory character<br>${g.rows.length} round${g.rows.length > 1 ? 's' : ''} administered</p></div>
+     <div class="flabel"><p>${INSTITUTE}</p><p class="who">Subject: ${name}</p><p>Assessment of gustatory character<br>${g.rows.length} round${g.rows.length > 1 ? 's' : ''} administered</p></div>
      <div class="conf">CONFIDENTIAL</div><button class="sealbtn" aria-label="Break the seal on ${name}'s dossier">${ART.seal()}</button></div></div>
      <p class="hint">Break the seal to open the dossier</p></div>`,
       `<article class="sheet paper dos"><div class="clip"></div>${letterhead(`Dossier of ${name}`)}<div class="dgrid two">

@@ -1,7 +1,7 @@
-# Institute of Higher Tasting
+# The Institute for Palate Psychometrics
 
-**WhoAmIReally?** is a party game for a blind tasting, presented by _The Institute for Palate
-Psychometrics_, a pompous 1960s research institute with an engraving habit.
+A party game for a blind tasting, run by a pompous 1960s research institute with an engraving
+habit.
 
 Each round is one food with three or four blind samples. Every guest picks a favourite. The
 host secretly tags each sample (Pricey or Cheap, Natural or Artificial, Bold or Mild, and so

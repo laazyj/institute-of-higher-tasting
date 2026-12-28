@@ -142,16 +142,19 @@ those credentials. The site build (`npm run build` at the repo root, writing
    Read the IAM changes it prints before accepting. Note the `NameServers`,
    `ExecutionPolicyArn` and `DeployRoleArn` outputs.
 
-3. **Delegate the name.** In the `jasonduffett.net` zone, in its own account,
-   add an `NS` record for `institute.jasonduffett.net` holding the four
-   `NameServers` from step 2. Check it with
+3. **Delegate the name.** The `jasonduffett.net` zone is managed by the CDK app
+   in [`laazyj/jasonduffett.net`](https://github.com/laazyj/jasonduffett.net), in
+   its own account. Put the four `NameServers` from step 2 in the `institute`
+   `NS` record in that repository's `packages/cdk/src/zone-records.ts`. Merging
+   the change to `main` there deploys it; don't add the record in the console, or
+   that deploy fails because the record already exists. Check it with
    `dig +short NS institute.jasonduffett.net` before deploying the site: the
    certificate can't validate until the delegation answers. (Automating this
    with a cross-account delegation role was considered and left out: it would
    give this account standing write access to the parent zone.)
 
    The zone is retained and its logical id pinned, so its name servers don't
-   change. If it is ever recreated, update the NS record to the new
+   change. If it is ever recreated, update that record to the new
    `NameServers`.
 
 4. **Bootstrap CDK for this app** in `us-east-1`, under its own qualifier and

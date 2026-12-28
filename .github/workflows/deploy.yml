@@ -102,7 +102,7 @@ jobs:
         env:
           ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
         run: >-
-          npx cdk deploy InstituteOfHigherTastingSite
+          npx cdk deploy InstituteSite
           --app cdk.out
           --require-approval never
           --no-notices

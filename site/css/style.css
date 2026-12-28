@@ -616,6 +616,10 @@ dialog::backdrop {
   padding-bottom: 10px;
   margin-bottom: 12px;
 }
+/* without a width, Safari draws the crest across the whole sheet, over the title */
+.letterhead svg {
+  width: 100%;
+}
 .letterhead p {
   margin: 0;
   font:

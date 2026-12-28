@@ -94,7 +94,7 @@ export function buildApp(app: App, processEnv: NodeJS.ProcessEnv, baseDir: strin
     .synthesizer(new CliCredentialsStackSynthesizer())
     .build(app, DNS_STACK);
   const { zone } = dnsSystem(DOMAIN).build(dnsStack, "Dns");
-  // PATH-3: the parent zone's hand-made NS record holds this zone's name
+  // PATH-3: the parent zone's NS record holds this zone's name
   // servers, so it must never be replaced or deleted. Pinned ahead of any move.
   zone.hostedZone.applyRemovalPolicy(RemovalPolicy.RETAIN);
   (zone.hostedZone.node.defaultChild as CfnResource).overrideLogicalId(DNS_ZONE_LOGICAL_ID);

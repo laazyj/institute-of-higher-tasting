@@ -109,6 +109,11 @@
                 "cloudfront:CreateInvalidation",
                 "cloudfront:GetInvalidation",
               ],
+              "Condition": {
+                "StringEquals": {
+                  "aws:ResourceTag/project": "institute-of-higher-tasting",
+                },
+              },
               "Effect": "Allow",
               "Resource": {
                 "Fn::Join": [
@@ -552,43 +557,77 @@
               "Resource": "*",
             },
             {
+              "Action": "cloudfront:CreateDistribution",
+              "Condition": {
+                "StringEquals": {
+                  "aws:RequestTag/project": "institute-of-higher-tasting",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":cloudfront::",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":distribution/*",
+                  ],
+                ],
+              },
+            },
+            {
               "Action": [
                 "cloudfront:AllowVendedLogDeliveryForResource",
-                "cloudfront:CreateDistribution",
-                "cloudfront:CreateOriginAccessControl",
-                "cloudfront:CreateResponseHeadersPolicy",
                 "cloudfront:DeleteDistribution",
-                "cloudfront:DeleteOriginAccessControl",
-                "cloudfront:DeleteResponseHeadersPolicy",
                 "cloudfront:GetDistribution",
                 "cloudfront:GetDistributionConfig",
-                "cloudfront:GetOriginAccessControl",
-                "cloudfront:GetResponseHeadersPolicy",
                 "cloudfront:ListTagsForResource",
                 "cloudfront:TagResource",
                 "cloudfront:UntagResource",
                 "cloudfront:UpdateDistribution",
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "aws:ResourceTag/project": "institute-of-higher-tasting",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":cloudfront::",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":distribution/*",
+                  ],
+                ],
+              },
+            },
+            {
+              "Action": [
+                "cloudfront:CreateOriginAccessControl",
+                "cloudfront:CreateResponseHeadersPolicy",
+                "cloudfront:DeleteOriginAccessControl",
+                "cloudfront:DeleteResponseHeadersPolicy",
+                "cloudfront:GetOriginAccessControl",
+                "cloudfront:GetResponseHeadersPolicy",
                 "cloudfront:UpdateOriginAccessControl",
                 "cloudfront:UpdateResponseHeadersPolicy",
               ],
               "Effect": "Allow",
               "Resource": [
-                {
-                  "Fn::Join": [
-                    "",
-                    [
-                      "arn:",
-                      {
-                        "Ref": "AWS::Partition",
-                      },
-                      ":cloudfront::",
-                      {
-                        "Ref": "AWS::AccountId",
-                      },
-                      ":distribution/*",
-                    ],
-                  ],
-                },
                 {
                   "Fn::Join": [
                     "",

@@ -26,6 +26,11 @@ export interface DeployScope {
   /** The site's host name, the only one its certificate may be requested for. */
   readonly domainName: string;
   readonly alarmNamePrefix: string;
+  /**
+   * The tag every site resource carries. CloudFront puts no names in its
+   * ARNs, so the site's distribution is told apart by this tag instead.
+   */
+  readonly projectTag: { readonly key: string; readonly value: string };
 }
 
 const allow = (actions: string[], resources: string[]) =>
@@ -34,6 +39,16 @@ const allow = (actions: string[], resources: string[]) =>
 /** An ARN in this account; `region` and `account` are empty for global services that omit them. */
 const arn = (service: string, resource: string, region = "", account: string = Aws.ACCOUNT_ID) =>
   Arn.format({ partition: Aws.PARTITION, service, region, account, resource });
+
+/** Only a resource that already carries the project tag. */
+const carriesProjectTag = ({ projectTag }: DeployScope) => ({
+  StringEquals: { [`aws:ResourceTag/${projectTag.key}`]: projectTag.value },
+});
+
+/** Only a request that tags the new resource with the project tag. */
+const requestsProjectTag = ({ projectTag }: DeployScope) => ({
+  StringEquals: { [`aws:RequestTag/${projectTag.key}`]: projectTag.value },
+});
 
 /** CloudFormation names generated resources `<StackName>-<LogicalId>-<suffix>`, bucket names in lower case. */
 function names(scope: DeployScope) {
@@ -48,6 +63,7 @@ function names(scope: DeployScope) {
     logGroups: arn("logs", `log-group:${stackName}-*`, region),
     topics: arn("sns", `${stackName}-*`, region),
     alarms: arn("cloudwatch", `alarm:${scope.alarmNamePrefix}*`, region),
+    distributions: arn("cloudfront", "distribution/*"),
     hostedZone: arn("route53", `hostedzone/${scope.hostedZoneId}`, "", ""),
     bootstrapVersion: arn("ssm", `parameter/cdk-bootstrap/${bootstrap.qualifier}/version`, region),
     executionRole: arn(
@@ -199,9 +215,14 @@ export function executionStatements(scope: DeployScope): StatementBuilder[] {
       ],
       ["*"],
     ).allowWildcardResources(true),
+    // A new distribution must carry the project tag, and only a distribution
+    // that already carries it can be read, changed, tagged or deleted, so
+    // TagResource can't bring another distribution into reach.
+    allow(["cloudfront:CreateDistribution"], [n.distributions]).conditions(
+      requestsProjectTag(scope),
+    ),
     allow(
       [
-        "cloudfront:CreateDistribution",
         "cloudfront:UpdateDistribution",
         "cloudfront:DeleteDistribution",
         "cloudfront:GetDistribution",
@@ -210,6 +231,13 @@ export function executionStatements(scope: DeployScope): StatementBuilder[] {
         "cloudfront:UntagResource",
         "cloudfront:ListTagsForResource",
         "cloudfront:AllowVendedLogDeliveryForResource",
+      ],
+      [n.distributions],
+    ).conditions(carriesProjectTag(scope)),
+    // Origin access controls and response headers policies take no tags and
+    // no names, so these reach every one in the account; it holds only the site.
+    allow(
+      [
         "cloudfront:CreateOriginAccessControl",
         "cloudfront:UpdateOriginAccessControl",
         "cloudfront:DeleteOriginAccessControl",
@@ -220,7 +248,6 @@ export function executionStatements(scope: DeployScope): StatementBuilder[] {
         "cloudfront:GetResponseHeadersPolicy",
       ],
       [
-        arn("cloudfront", "distribution/*"),
         arn("cloudfront", "origin-access-control/*"),
         arn("cloudfront", "response-headers-policy/*"),
       ],
@@ -297,8 +324,8 @@ export function boundaryStatements(scope: DeployScope): StatementBuilder[] {
     ),
     allow(
       ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"],
-      [arn("cloudfront", "distribution/*")],
-    ),
+      [n.distributions],
+    ).conditions(carriesProjectTag(scope)),
     allow(["logs:CreateLogStream", "logs:PutLogEvents"], [`${n.logGroups}:*`]),
   ];
 }

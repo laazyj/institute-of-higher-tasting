@@ -18,7 +18,15 @@ import type { TopicBuilderResult } from "@composurecdk/sns";
 
 import { ciSystem } from "./ci.js";
 import { dnsSystem } from "./dns.js";
-import { BOOTSTRAP, SITE_DEPLOY_ROLE_ARN, DOMAIN, GITHUB, REGION, loadSettings } from "./config.js";
+import {
+  BOOTSTRAP,
+  SITE_DEPLOY_ROLE_ARN,
+  DOMAIN,
+  GITHUB,
+  REGION,
+  loadSettings,
+  PROJECT_TAG,
+} from "./config.js";
 import { siteSystem } from "./site.js";
 
 /**
@@ -58,7 +66,7 @@ export function buildApp(app: App, processEnv: NodeJS.ProcessEnv, baseDir: strin
       .env({ account, region: REGION })
       .description(description)
       .terminationProtection(true)
-      .tag("project", GITHUB.repo);
+      .tag(PROJECT_TAG.key, PROJECT_TAG.value);
 
   // Deviates from LAYER-4 on purpose: account-agnostic, so it synthesizes
   // without credentials and its template, a public CI artifact, holds no
@@ -122,6 +130,7 @@ export function buildApp(app: App, processEnv: NodeJS.ProcessEnv, baseDir: strin
       region: REGION,
       domainName: DOMAIN.domainName,
       alarmNamePrefix: SITE_ALARM_PREFIX,
+      projectTag: PROJECT_TAG,
     },
   }).build(ciStack, "Ci");
 

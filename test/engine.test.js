@@ -188,6 +188,16 @@ test('awards go to the guests the pattern points at', () => {
   assert.equal(award('Services to Beige'), 'Tom');
 });
 
+test('a longer unbroken run wins the bold and mild awards, whoever registered first', () => {
+  const picks = { Ana: 'aa-', Tom: 'aaa', Jun: 'bb-', Elif: 'bbb' };
+  for (const names of [Object.keys(picks), Object.keys(picks).reverse()]) {
+    const A = analyze(party(PRICE_BOLD, Object.fromEntries(names.map((n) => [n, picks[n]]))));
+    const award = (t) => A.awards.find((a) => a.title === t).g.p.name;
+    assert.equal(award('The Loudest Palate'), 'Tom');
+    assert.equal(award('Services to Beige'), 'Elif');
+  }
+});
+
 /* ---------- uniqueness of type plus ascendant ---------- */
 const identity = (g) => `${g.code}|${g.asc.side}|${g.asc.degree}`;
 

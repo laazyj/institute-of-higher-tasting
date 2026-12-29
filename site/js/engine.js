@@ -415,7 +415,7 @@ function awards(X) {
   add(
     'The Loudest Palate',
     by(
-      (g) => g.pr.bold.score,
+      (g) => g.pr.bold.score + g.pr.bold.n / 100,
       (g) => g.pr.bold.score > 0,
     ),
     (g) =>
@@ -425,7 +425,7 @@ function awards(X) {
   add(
     'Services to Beige',
     by(
-      (g) => -g.pr.bold.score,
+      (g) => -g.pr.bold.score + g.pr.bold.n / 100,
       (g) => g.pr.bold.score < 0,
     ),
     (g) =>

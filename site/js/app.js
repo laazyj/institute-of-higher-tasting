@@ -386,14 +386,21 @@ function bulletinScene(b, full) {
     }
    </article>`,
     apply: (el, i, anim) => {
+      const behavior = anim && !reduce ? 'smooth' : 'auto';
+      const act = (sel, cls) => {
+        const target = el.querySelector(sel);
+        target.classList.add(cls);
+        // two rows of cards can run off a phone
+        target.parentNode.scrollIntoView({ behavior, block: 'nearest' });
+      };
       if (i >= 1 && i <= k) {
-        el.querySelector(`.etag[data-i="${i - 1}"]`).classList.add('flip');
+        act(`.etag[data-i="${i - 1}"]`, 'flip');
       } else if (hasFav && i === k + 1) {
-        el.querySelector('.fav').classList.add('on');
+        act('.fav', 'on');
       } else if (full && i === steps - 1) {
         const o = el.querySelector('.obsbox');
         o.hidden = false;
-        if (anim) o.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+        if (anim) o.scrollIntoView({ behavior, block: 'start' });
       }
     },
   };

@@ -542,8 +542,9 @@ dialog::backdrop {
   inset: 0;
   z-index: 20;
   background: radial-gradient(ellipse at 50% 15%, #3a271a, var(--desk) 70%);
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
+  scroll-padding: 16px 0 110px; /* clear of the button bar */
 }
 #scene {
   min-height: 100%;
@@ -657,30 +658,41 @@ dialog::backdrop {
 .etags {
   display: grid;
   grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+  /* equal rows, or a taller one would give away the favourite before the unmasking */
+  grid-auto-rows: 1fr;
   gap: clamp(6px, 1vw, 16px);
   margin-top: 16px;
   perspective: 900px;
 }
 .ew {
   position: relative;
+  display: grid;
 }
+/* Both faces share one grid cell with a strut that gives the card its shape, so the card
+   grows with a long list of voters. aspect-ratio would not grow in Safari. */
 .etag {
-  position: relative;
-  aspect-ratio: 3/5.4;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   transform-style: preserve-3d;
   transition: transform 0.8s cubic-bezier(0.5, 0.1, 0.3, 1);
+}
+.etag:before {
+  content: '';
+  grid-area: 1 / 1;
+  padding-top: var(--strut, 180%);
 }
 .etag.flip {
   transform: rotateY(180deg);
 }
 .face {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  grid-area: 1 / 1;
+  overflow-wrap: anywhere;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   background: linear-gradient(170deg, #e4c486, var(--manila));
   clip-path: polygon(22% 0, 78% 0, 100% 12%, 100% 100%, 0 100%, 0 12%);
-  padding: 22% 7% 7%;
+  padding: max(22%, 32px) 7% 7%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -690,11 +702,11 @@ dialog::backdrop {
 .face:before {
   content: '';
   position: absolute;
-  top: 6%;
+  top: 0;
   left: 50%;
   width: 14px;
   height: 14px;
-  margin-left: -7px;
+  margin: 11% 0 0 -7px; /* a share of the width, so a tall card keeps its hole at the top */
   border-radius: 50%;
   background: var(--desk);
   box-shadow: 0 0 0 4px #c9a35c;
@@ -742,6 +754,7 @@ dialog::backdrop {
 }
 .voters {
   margin-top: auto;
+  padding-top: 6px;
   font-size: clamp(12px, 1.1vw, 18px);
   line-height: 1.3;
   width: 100%;
@@ -755,7 +768,8 @@ dialog::backdrop {
 .fav {
   position: absolute;
   left: 50%;
-  top: 13%;
+  top: 0;
+  margin-top: 23%;
   width: min(120%, 260px);
   transform: translate(-50%, -50%) rotate(-14deg) scale(1.8);
   opacity: 0;
@@ -1325,9 +1339,6 @@ h4 small {
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 70%, 0 100%);
 }
 @media (max-width: 600px) {
-  .etag {
-    aspect-ratio: 3/6.6;
-  }
   .tchips span {
     font-size: 9.5px;
   }
@@ -1517,4 +1528,18 @@ body.staged {
 .n6 {
   --n: 6;
   --w: 1100px;
+}
+/* on a phone four or more cards in a row are too narrow for a name, so they take two rows */
+@media (max-width: 600px) {
+  .sheet {
+    --strut: 220%;
+  }
+  .n4 {
+    --n: 2;
+    --strut: 113%;
+  }
+  .n5,
+  .n6 {
+    --n: 3;
+  }
 }

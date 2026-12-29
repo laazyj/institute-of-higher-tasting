@@ -780,6 +780,38 @@ dialog::backdrop {
   display: block;
   margin: 0 auto;
 }
+.dialfig .key {
+  max-width: 560px;
+  margin: 10px auto;
+  font-size: 1em;
+}
+.dialfig .key li {
+  display: flex;
+  align-items: baseline;
+}
+.dialfig .key b {
+  flex: none;
+  font-size: 0.75em;
+}
+.dialfig .key span {
+  overflow-wrap: anywhere;
+}
+/* beside the dial where there is room, so the button bar cannot cover the names */
+@media (min-width: 900px) {
+  .dialfig {
+    display: grid;
+    grid-template-columns: minmax(0, 560px) minmax(0, 24em);
+    justify-content: center;
+    align-items: center;
+    column-gap: 32px;
+  }
+  .dialfig .key {
+    margin: 0;
+  }
+  .dialfig .cap {
+    grid-column: 1 / -1;
+  }
+}
 .cap {
   font:
     italic clamp(15px, 1.2vw, 20px)/1.4 'IM Fell English',

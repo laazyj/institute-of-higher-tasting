@@ -349,7 +349,8 @@ function titleScene(A) {
 function bulletinScene(b, full) {
   const k = b.r.samples.length,
     hasFav = !!b.fav,
-    dial = full ? ENGINE.running(S, b.ri - 1) : null;
+    dial = full ? ENGINE.running(S, b.ri - 1) : null,
+    reads = dial && ART.readings(dial.pins);
   const steps = 1 + k + (hasFav ? 1 : 0) + (full ? 1 : 0);
   return {
     steps,
@@ -380,7 +381,7 @@ function bulletinScene(b, full) {
     ${
       full
         ? `<div class="obsbox" hidden><h3>Preliminary observations</h3><ul class="obs">${b.remarks.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-     ${dial ? `<h3>Early suspicions</h3><figure class="dialfig flush">${ART.dial(dial.left, dial.right, dial.pins, dial.title)}<figcaption class="cap">Readings after ${b.ri} round${b.ri > 1 ? 's' : ''}. Preliminary and legally meaningless.</figcaption></figure>` : ''}
+     ${dial ? `<h3>Early suspicions</h3><figure class="dialfig flush">${ART.dial(dial.left, dial.right, reads, dial.title)}<ol class="key">${reads.map((r, i) => `<li><b>${i + 1}</b><span>${esc(r.names.join(', '))}</span></li>`).join('')}</ol><figcaption class="cap">Readings after ${b.ri} round${b.ri > 1 ? 's' : ''}. Preliminary and legally meaningless.</figcaption></figure>` : ''}
      ${S.rounds[b.ri] ? `<p class="cap cleanse">Subjects will now cleanse their palates.<br>Round ${roman(b.ri)}, ${esc(S.rounds[b.ri].name)}, follows.</p>` : ''}</div>`
         : ''
     }

@@ -2,27 +2,18 @@
    Deterministic: the same party always produces the same results. */
 const LET = 'ABCDEFGHIJ';
 const PAIRS = [
-  { k: 'price', a: 'Posh', b: 'Peasant', la: 'P', lb: 'E', ta: 'Pricey', tb: 'Cheap', core: 1 },
-  {
-    k: 'nature',
-    a: 'Purist',
-    b: 'Synthetic',
-    la: 'R',
-    lb: 'Y',
-    ta: 'Natural',
-    tb: 'Artificial',
-    core: 1,
-  },
-  { k: 'bold', a: 'Bold', b: 'Mild', ta: 'Bold', tb: 'Mild' },
+  { k: 'price', a: 'Posh', b: 'Peasant', ta: 'Pricey', tb: 'Cheap', core: 1 },
+  { k: 'bold', a: 'Bold', b: 'Mild', ta: 'Bold', tb: 'Mild', core: 1 },
+  { k: 'nature', a: 'Natural', b: 'Artificial', ta: 'Natural', tb: 'Artificial' },
   { k: 'local', a: 'Local', b: 'Exotic', ta: 'Local', tb: 'Exotic' },
   { k: 'trad', a: 'Traditional', b: 'Modern', ta: 'Classic', tb: 'Modern' },
   { k: 'fame', a: 'Famous', b: 'Obscure', ta: 'Famous', tb: 'Obscure' },
 ];
 const PK = Object.fromEntries(PAIRS.map((p) => [p.k, p]));
-const MODS = ['bold', 'local', 'trad', 'fame'];
+const MODS = PAIRS.filter((p) => !p.core).map((p) => p.k);
 const SIDE_EMBLEM = {
-  Bold: 'bold',
-  Mild: 'mild',
+  Natural: 'natural',
+  Artificial: 'artificial',
   Local: 'local',
   Exotic: 'exotic',
   Traditional: 'trad',
@@ -64,81 +55,81 @@ const article = (s) => (/^([aeiou]|8|11th|18th)/i.test(s) ? 'an' : 'a');
 const listNames = (a) =>
   a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 
-/* ---------- 16 core types: [price][herd][nature][stability] ---------- */
+/* ---------- 16 core types: [price][herd][bold][stability] ---------- */
 const TYPES = {
-  PSRD: [
-    'The Old-Money Purist',
-    'You prefer the real thing, the expensive thing, and the thing everyone else also preferred, every single time. You are what a country house would be if it could taste.',
+  PSBD: [
+    'The Stilton Establishment',
+    "You like it expensive, pungent and approved by everybody else, every single time. You are a gentlemen's club in human form, and the cheese trolley knows your name.",
   ],
-  PSRX: [
-    'The Truffle Tourist',
-    'You have expensive, natural tastes and follow the crowd towards them, though your route is erratic. You would visit four vineyards in one afternoon and enjoy them all equally loudly.',
-  ],
-  PCRD: [
-    'The Insufferable Sommelier',
-    'You reliably choose the priciest, most natural option, and you reliably choose it alone. You were right, of course. You are always right. That is the problem.',
-  ],
-  PCRX: [
-    'The Truffle-Hunting Heretic',
-    'Blindfolded, you find the expensive item on the table, then disagree with everyone about it out of what can only be called principle. Your palate is a trust fund with a temper.',
-  ],
-  PSYD: [
-    'The Brunch Influencer',
-    'Expensive, a little artificial, and exactly what everyone else ordered. You do not eat food so much as endorse it.',
-  ],
-  PSYX: [
+  PSBX: [
     'The Champagne Peacock',
-    'You are drawn to things that are costly and glittering, whether or not they are real. The crowd adores you and you adore whatever is shiniest this minute.',
+    "You are drawn to whatever is costly and loud, and the crowd is drawn there with you. What you will like next is anyone's guess, including yours.",
   ],
-  PCYD: [
-    'The Molecular Gastronomist',
-    'You pay a premium for things that have been through a laboratory, and you are the only one who does. You call it vision. Everyone else calls it foam.',
+  PCBD: [
+    'The Insufferable Sommelier',
+    'You reliably choose the priciest, most powerful option, and you reliably choose it alone. You were right, of course. You are always right. That is the problem.',
   ],
-  PCYX: [
-    'The Glitter Gourmand',
-    'You chase the expensive and the synthetic, alone and at random. Your palate is a magpie that has inherited money.',
+  PCBX: [
+    'The Caviar Arsonist',
+    'You want it expensive and you want it on fire. Nobody agrees with your choices, and you rarely agree with your last one. Your palate is a trust fund with a temper.',
   ],
-  ESRD: [
-    'The Farmhouse Loyalist',
-    'You like honest, natural, inexpensive food, and so does everybody else, which suits you fine. You trust a farm shop more than a sommelier.',
+  PSMD: [
+    'The Old-Money Custard',
+    'You like things costly, gentle and already approved by everybody else, every single time. You are what a country house would be if it came in a jug.',
   ],
-  ESRX: [
-    'The Hedgerow Forager',
-    'You are drawn to the cheap and the natural, and you wander towards them with the crowd, eating berries off hedges as you go.',
+  PSMX: [
+    'The Canapé Socialite',
+    'You want something expensive that will not raise its voice, and you want whatever your neighbour is having. It is a different neighbour every time.',
   ],
-  ECRD: [
-    'The Sourdough Separatist',
-    'Your choices are natural, affordable and unwaveringly your own. You have a starter culture older than some of the guests, and opinions to match.',
+  PCMD: [
+    'The Mineral-Water Connoisseur',
+    'You consistently pay the most for the thing that tastes of the least, and you are the only one who does. You call it restraint. Everyone else calls it water.',
   ],
-  ECRX: [
+  PCMX: [
+    'The Runaway Soufflé',
+    'Costly, delicate and entirely on your own, you rise without warning and collapse the same way. Several people have tried to predict you, and all of them opened the oven too early.',
+  ],
+  ESBD: [
+    'The Brown-Sauce Loyalist',
+    "You like it cheap, strong and the same as everybody else's, and you have never once wavered. There is a bottle in your coat. The Institute did not need to look.",
+  ],
+  ESBX: [
+    'The Kebab-Van Philosopher',
+    'Affordable, forceful and popular, chosen at random and defended at length. Your palate was formed in a car park at two in the morning, and it remembers.',
+  ],
+  ECBD: [
+    'The Pickled-Egg Separatist',
+    'Your choices are inexpensive, alarming and unwaveringly your own. You have a jar older than some of the guests, and opinions to match.',
+  ],
+  ECBX: [
     'The Feral Allotment Goat',
-    "You eat what is real, cheap and nearby, you disagree with everyone, and you do it unpredictably. You are the hedgerow's problem now.",
+    "You eat what is cheap and what fights back, you disagree with everyone, and you do it unpredictably. You are the hedgerow's problem now.",
   ],
-  ESYD: [
-    'The Vending-Machine Regular',
-    'You like the cheap, processed option and so does the room. You know the combination of every snack machine within a mile, and you are at peace.',
+  ESMD: [
+    'The Ready-Salted Regular',
+    'You like the cheap, gentle option and so does the room. You have ordered the same thing since you were six, and you are at peace.',
   ],
-  ESYX: [
-    'The Service-Station Gourmet',
-    'Affordable, artificial and popular, chosen at random. Your palate was formed on motorways at two in the morning and it remembers.',
+  ESMX: [
+    'The Buffet Drifter',
+    'Affordable, soothing and popular, in no particular order. You move along a buffet like weather, following the crowd towards the beige end.',
   ],
-  ECYD: [
-    'The Processed-Cheese Purist',
-    'You consistently choose the cheapest, most artificial option, and you do it alone, with conviction. You are the only real person in the room.',
+  ECMD: [
+    'The Dry-Toast Dissident',
+    'You consistently choose the cheapest, quietest thing on the table, and you do it alone, with conviction. It is the mildest rebellion the Institute has on file.',
   ],
-  ECYX: [
+  ECMX: [
     'The Midnight Bin Raccoon',
-    'Cheap, synthetic, contrary and chaotic. The Institute could not predict a single one of your choices and has decided to respect it.',
+    'Cheap, mild, contrary and chaotic. You could have had anything in the bin, and you came away with a plain cracker. The Institute could not have predicted it and has decided to respect it.',
   ],
 };
-const CREATURE = { PR: 'pig', PY: 'peacock', ER: 'goat', EY: 'raccoon' };
+const CREATURE = { PB: 'peacock', PM: 'pig', EB: 'goat', EM: 'raccoon' };
 const LETTER_NAME = {
   P: 'Posh',
   E: 'Peasant',
   S: 'Sheep',
   C: 'Contrarian',
-  R: 'Purist',
-  Y: 'Synthetic',
+  B: 'Bold',
+  M: 'Mild',
   D: 'Steady',
   X: 'Chaotic',
 };
@@ -147,14 +138,16 @@ const LETTER_LINE = {
   E: 'Will not be fooled by a fancy label.',
   S: 'Tastes the room before tasting the food.',
   C: 'Disagrees on principle, and has a principle for everything.',
-  R: 'Can detect a preservative at forty paces.',
-  Y: 'Finds the factory version more honest.',
+  B: 'Regards seasoning as a dare.',
+  M: 'Finds plain water a little forward.',
   D: 'Knows what they like, and likes it again.',
   X: 'Unpredictable even to themselves.',
 };
 const ASC = {
-  Bold: 'Your palate rises in Bold. You reach for the loudest flavour in the room, then ask if there is anything louder. {ev}',
-  Mild: 'Your palate rises in Mild. You are drawn to the gentle, the soothing and the beige. You would rate a cushion highly. {ev}',
+  Natural:
+    'Your palate rises in Natural. You can detect a preservative at forty paces, and you like to be asked about it. {ev}',
+  Artificial:
+    'Your palate rises in Artificial. You find the factory version more honest, and would happily shake its hand. {ev}',
   Local: 'Your palate rises in Local. You like food that could walk to your house. {ev}',
   Exotic:
     'Your palate rises in Exotic. Anything from further away than the nearest airport tastes better to you, even blindfolded. {ev}',
@@ -258,7 +251,7 @@ function analyze(S) {
     g.ax = [
       axis(g.pr.price.score, g.pr.price.n, 'P', 'E', 'p'),
       axis(g.herd.score, g.herd.n, 'S', 'C', 'h'),
-      axis(g.pr.nature.score, g.pr.nature.n, 'R', 'Y', 'n'),
+      axis(g.pr.bold.score, g.pr.bold.n, 'B', 'M', 'b'),
       g.cons === null
         ? { l: hash(seed + 'c') % 2 ? 'D' : 'X', guess: true, score: 0, n: 0 }
         : { l: g.cons >= 0.5 ? 'D' : 'X', score: (g.cons - 0.5) * 2, n: g.rows.length },
@@ -270,7 +263,7 @@ function analyze(S) {
     g.creature = CREATURE[g.code[0] + g.code[2]];
     g.flip = g.code[1] === 'C';
     g.chaos = g.code[3] === 'X';
-    const STAT = ['POSH', 'HERD', 'PURITY', 'ORDER'];
+    const STAT = ['POSH', 'HERD', 'VIGOUR', 'ORDER'];
     g.stats = g.ax.map((a, i) => {
       const v = Math.round(10.5 + a.score * 7.5),
         st = Math.max(3, Math.min(18, v));
@@ -350,7 +343,7 @@ function evidence(g, seed) {
   const out = [],
     S = seed + g.p.name;
   const pr = g.pr.price.rows,
-    nr = g.pr.nature.rows;
+    br = g.pr.bold.rows;
   const hi = pr.filter((x) => tag(x.s, 'price') > 0),
     lo = pr.filter((x) => tag(x.s, 'price') < 0);
   if (g.code[0] === 'P' && hi.length) {
@@ -371,20 +364,18 @@ function evidence(g, seed) {
     const x = pick(g.majority, S + 4);
     out.push(`Agreed with ${x.k} other${x.k > 1 ? 's' : ''} on ${x.r.name}, as is customary.`);
   }
-  const nat = nr.filter((x) => tag(x.s, 'nature') > 0),
-    art = nr.filter((x) => tag(x.s, 'nature') < 0);
-  if (g.code[2] === 'Y' && art.length) {
-    const x = pick(art, S + 5),
-      o = x.r.samples.find((s) => tag(s, 'nature') > 0);
+  const bold = br.filter((x) => tag(x.s, 'bold') > 0),
+    mild = br.filter((x) => tag(x.s, 'bold') < 0);
+  if (g.code[2] === 'M' && mild.length) {
+    const x = pick(mild, S + 5),
+      o = x.r.samples.find((s) => tag(s, 'bold') > 0);
     out.push(
-      `Preferred ${what(x.r, x.s)} to ${what(x.r, o)}. The Institute has notified the authorities.`,
+      `Preferred ${what(x.r, x.s)} to ${what(x.r, o)}. The Institute has dimmed the lights accordingly.`,
     );
   }
-  if (g.code[2] === 'R' && nat.length) {
-    const x = pick(nat, S + 6);
-    out.push(
-      `Chose ${what(x.r, x.s)} in ${x.r.name}, and would like everyone to know it was the real thing.`,
-    );
+  if (g.code[2] === 'B' && bold.length) {
+    const x = pick(bold, S + 6);
+    out.push(`Chose ${what(x.r, x.s)} in ${x.r.name}, and appeared to want it louder.`);
   }
   if (g.fav && g.fav[1] > 1 && out.length < 3)
     out.push(`Chose sample ${g.fav[0]} in ${g.fav[1]} of ${g.rows.length} rounds.`);
@@ -422,24 +413,24 @@ function awards(X) {
     'local',
   );
   add(
-    'The Purest Palate',
+    'The Loudest Palate',
     by(
-      (g) => g.pr.nature.score,
-      (g) => g.pr.nature.score > 0,
+      (g) => g.pr.bold.score,
+      (g) => g.pr.bold.score > 0,
     ),
     (g) =>
-      `chose the natural sample ${g.pr.nature.rows.filter((x) => tag(x.s, 'nature') > 0).length} of ${g.pr.nature.n} times`,
-    'trad',
+      `chose the bolder sample ${g.pr.bold.rows.filter((x) => tag(x.s, 'bold') > 0).length} of ${g.pr.bold.n} times`,
+    'bold',
   );
   add(
-    'Synthetic Sweetheart',
+    'Services to Beige',
     by(
-      (g) => -g.pr.nature.score,
-      (g) => g.pr.nature.score < 0,
+      (g) => -g.pr.bold.score,
+      (g) => g.pr.bold.score < 0,
     ),
     (g) =>
-      `chose the artificial sample ${g.pr.nature.rows.filter((x) => tag(x.s, 'nature') < 0).length} of ${g.pr.nature.n} times`,
-    'modern',
+      `chose the milder sample ${g.pr.bold.rows.filter((x) => tag(x.s, 'bold') < 0).length} of ${g.pr.bold.n} times`,
+    'mild',
   );
   add(
     'Voice of the People',
@@ -448,7 +439,7 @@ function awards(X) {
       (g) => g.majority.length > 0,
     ),
     (g) => `sided with the majority ${g.majority.length} time${g.majority.length > 1 ? 's' : ''}`,
-    'mild',
+    'natural',
   );
   add(
     'Lone Wolf',
@@ -475,7 +466,7 @@ function awards(X) {
       (g) => g.cons !== null && g.cons < 0.5,
     ),
     () => 'the least predictable palate in the room',
-    'bold',
+    'modern',
   );
   return A;
 }
@@ -521,6 +512,12 @@ const REMARKS = [
     (r) => r.favT.price < 0,
     '{fav} won, and it cost the least. Somewhere, a sommelier weeps.',
   ],
+  ['favBold', (r) => r.favT.bold > 0, 'The boldest sample, {fav}, won. This is a loud room.'],
+  [
+    'favMild',
+    (r) => r.favT.bold < 0,
+    'The mildest sample, {fav}, won. This room would like a nice sit down.',
+  ],
   [
     'favArt',
     (r) => r.favT.nature < 0,
@@ -530,12 +527,6 @@ const REMARKS = [
     'favNat',
     (r) => r.favT.nature > 0,
     'The real thing, {fav}, carried the room. The Institute is cautiously proud.',
-  ],
-  ['favBold', (r) => r.favT.bold > 0, 'The boldest sample, {fav}, won. This is a loud room.'],
-  [
-    'favMild',
-    (r) => r.favT.bold < 0,
-    'The mildest sample, {fav}, won. This room would like a nice sit down.',
   ],
   [
     'favExotic',
@@ -730,7 +721,7 @@ function running(S, uptoIndex) {
   const A = analyze(sub);
   const axes = [
     ['price', 'Peasant', 'Posh', 'Snob-o-meter'],
-    ['nature', 'Synthetic', 'Purist', 'Purity gauge'],
+    ['bold', 'Mild', 'Bold', 'Vigour gauge'],
   ];
   for (const [k, l, r, t] of axes) {
     const pins = A.X.filter((g) => g.pr[k].n).map((g) => ({

@@ -4,7 +4,7 @@ A party game for a blind tasting, run by a pompous 1960s research institute with
 habit.
 
 Each round is one food with three or four blind samples. Every guest picks a favourite. The
-host secretly tags each sample (Pricey or Cheap, Natural or Artificial, Bold or Mild, and so
+host secretly tags each sample (Pricey or Cheap, Bold or Mild, Natural or Artificial, and so
 on) and records the picks. At the end the Institute unmasks the samples and issues every guest
 an illustrated dossier: a four-letter palate type, a specimen plate, a character sheet, a
 rising sign, a soulmate and a nemesis, then awards for the room and a keepsake card each.

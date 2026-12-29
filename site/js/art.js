@@ -146,8 +146,8 @@ C.pig = () => {
     tint: `<ellipse cx="148" cy="150" rx="88" ry="52"/><circle cx="228" cy="126" r="40"/><ellipse cx="266" cy="140" rx="13" ry="17"/>`,
     parts: [
       [238, 104, 'Monocle of discernment, for reading price tags'],
-      [272, 128, 'Snout, tuned to single-estate produce'],
-      [292, 206, 'The truffle, always found, never shared'],
+      [272, 128, 'Snout, tuned to butter, and to better butter'],
+      [292, 206, 'The truffle, always found, thinly shaved'],
     ],
   };
 };
@@ -199,7 +199,7 @@ C.peacock = () => {
     tint: `<ellipse cx="194" cy="164" rx="28" ry="38" transform="rotate(-15 194 164)"/><path d="M182 176C140 182 70 200 22 224L34 230C84 220 140 210 188 198Z"/>`,
     parts: [
       [222, 40, 'Crest, worn at all times, including to bed'],
-      [207, 114, 'Pearls, almost certainly plastic'],
+      [207, 114, 'Pearls, audible from the next room'],
       [100, 202, 'Train, mostly for show'],
     ],
   };
@@ -245,7 +245,7 @@ C.goat = () => {
     parts: [
       [196, 66, 'Horns, for butting into conversations'],
       [250, 150, 'Beard of rustic authority'],
-      [280, 114, 'Wild thyme, foraged, never bought'],
+      [280, 114, 'Wild thyme, considered rather subtle'],
     ],
   };
 };
@@ -295,7 +295,7 @@ C.raccoon = () => {
     tint: `<ellipse cx="150" cy="168" rx="66" ry="46"/><path d="M186 124C186 100 206 88 222 90C240 92 248 110 262 130C250 140 230 150 212 150C196 150 186 140 186 124Z"/>`,
     parts: [
       [236, 112, 'Mask, worn for discreet snacking'],
-      [250, 170, 'Crisp packet, guarded with its life'],
+      [250, 170, 'Ready-salted crisps, guarded with its life'],
       [30, 152, 'Tail, banded like a barcode'],
     ],
   };
@@ -377,6 +377,15 @@ const CREATURE_INFO = Object.fromEntries(
 
 /* ---------- emblems for the modifier signs ---------- */
 const EM = {
+  natural: `<path d="M30 50V16" stroke="${INK}" stroke-width="2" fill="none"/>${[20, 29, 38]
+    .map(
+      (y) =>
+        `<path d="M30 ${y + 6}q-13 0-14-12q12 0 14 12z" fill="url(#h1)" stroke="${INK}" stroke-width="1.4"/><path d="M30 ${y + 6}q13 0 14-12q-12 0-14 12z" fill="${PAPER}" stroke="${INK}" stroke-width="1.4"/>`,
+    )
+    .join(
+      '',
+    )}<path d="M30 20q-6-6 0-13q6 7 0 13z" fill="${PAPER}" stroke="${INK}" stroke-width="1.4"/>`,
+  artificial: `<path d="M25 12V26L14 46Q13 50 17 50H43Q47 50 46 46L35 26V12Z" fill="${PAPER}" stroke="${INK}" stroke-width="1.6"/><path d="M20 38H40L44 46Q45 48 42 48H18Q15 48 16 46Z" fill="url(#hx)"/><path d="M22 12H38" stroke="${INK}" stroke-width="2.4"/><circle cx="29" cy="33" r="2" fill="${PAPER}" stroke="${INK}"/><circle cx="33" cy="28" r="1.4" fill="${PAPER}" stroke="${INK}"/>`,
   bold: `<path d="M30 12C38 22 44 28 41 39C39 46 35 49 30 49C24 49 19 45 19 38C19 30 25 28 25 21C29 25 29 29 32 30C34 24 32 18 30 12Z" fill="url(#hx)" stroke="${INK}" stroke-width="1.6"/><path d="M30 30c4 6 6 10 4 14c-2 3-6 3-8 0c-2-4 2-8 4-14z" fill="${PAPER}" stroke="${INK}" stroke-width="1.2"/>`,
   mild: `<path d="M16 38a7 7 0 0 1 2-13a9 9 0 0 1 16-5a8 8 0 0 1 12 7a6 6 0 0 1-1 11z" fill="${PAPER}" stroke="${INK}" stroke-width="1.6"/><path d="M18 38h27" stroke="${INK}" stroke-width="1"/><path d="M20 34q10 2 22 0" stroke="${INK}" stroke-width=".6" fill="none"/><path d="M22 44v4M30 44v6M38 44v4" stroke="${INK}" stroke-width="1" stroke-dasharray="2 2"/>`,
   local: `<path d="M16 46V30L30 18L44 30V46Z" fill="${PAPER}" stroke="${INK}" stroke-width="1.6"/><path d="M12 32L30 15L48 32" fill="none" stroke="${INK}" stroke-width="2"/><rect x="26" y="36" width="8" height="10" fill="url(#h2)" stroke="${INK}"/><rect x="36" y="22" width="5" height="8" fill="${PAPER}" stroke="${INK}"/><path d="M38 20c-2-4 4-5 2-9" stroke="${INK}" fill="none"/><path d="M8 47h44" stroke="${INK}" stroke-width="1.4"/>`,

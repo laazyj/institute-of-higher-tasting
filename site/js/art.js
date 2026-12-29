@@ -557,35 +557,46 @@ function cranium(F) {
     <path d="M222 158q10-6 18 0" stroke="${INK}" stroke-width="1.8" fill="none"/><path d="M226 166q6 3 11 0" stroke="${INK}" stroke-width="1.4" fill="none"/>${lab}</g></svg>`;
 }
 
-/* ---------- dial: pins = [{name,value 0..1,hi}] ---------- */
-function dial(left, right, pins, title) {
+/* ---------- dial ----------
+   Guests bunch up, so names never go on the dial itself. readings() takes pins [{name, value 0..1}],
+   moves each to the nearest mark on the dial and gathers the names there, left to right. dial()
+   draws one needle per reading, numbered from 1 for a key beside it.
+   Neighbouring marks leave just enough room for the numbers: more marks need smaller ones. */
+const MARKS = 20;
+function readings(pins) {
+  const at = [];
+  for (const p of pins) (at[Math.round(p.value * MARKS)] ??= []).push(p.name);
+  return at.flatMap((names, i) => [{ value: i / MARKS, names }]);
+}
+function dial(left, right, reads, title) {
   const cx = 160,
     cy = 170,
-    Rr = 130;
+    Rr = 130,
+    base = cy + 10; // the scale stands clear of the base, so a needle lying flat keeps its number
+  const at = (value, r) => {
+    const a = Math.PI * (1 - value);
+    return [f1(cx + Math.cos(a) * r), f1(cy - Math.sin(a) * r)];
+  };
   let t = '';
-  for (let i = 0; i <= 20; i++) {
-    const a = Math.PI * (1 - i / 20),
-      l = i % 5 ? 8 : 16;
-    t += `<line x1="${f1(cx + Math.cos(a) * Rr)}" y1="${f1(cy - Math.sin(a) * Rr)}" x2="${f1(cx + Math.cos(a) * (Rr - l))}" y2="${f1(cy - Math.sin(a) * (Rr - l))}" stroke="${INK}" stroke-width="${i % 5 ? 1 : 2}"/>`;
+  for (let i = 0; i <= MARKS; i++) {
+    const [x1, y1] = at(i / MARKS, Rr),
+      [x2, y2] = at(i / MARKS, Rr - (i % 5 ? 8 : 16));
+    t += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${INK}" stroke-width="${i % 5 ? 1 : 2}"/>`;
   }
-  const ndl = pins
-    .map((p, k) => {
-      const a = Math.PI * (1 - p.value),
-        L = Rr - 30 - (k % 3) * 18,
-        x = cx + Math.cos(a) * L,
-        y = cy - Math.sin(a) * L,
-        c = p.hi ? RED : INK;
-      return `<line x1="${cx}" y1="${cy}" x2="${f1(x)}" y2="${f1(y)}" stroke="${c}" stroke-width="1.6"/><circle cx="${f1(x)}" cy="${f1(y)}" r="2.5" fill="${c}"/><text x="${f1(x)}" y="${f1(y - 6)}" text-anchor="middle" font-family="Special Elite,monospace" font-size="11" fill="${c}">${esc(p.name)}</text>`;
+  const ndl = reads
+    .map(({ value }, k) => {
+      const [x, y] = at(value, Rr - 30);
+      return `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${INK}" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="7.2" fill="${PAPER}" stroke="${INK}" stroke-width="1.2"/><text x="${x}" y="${y}" dy="3.6" text-anchor="middle" font-family="Georgia,serif" font-size="10" fill="${INK}">${k + 1}</text>`;
     })
     .join('');
-  return `<svg viewBox="0 30 320 175" role="img" aria-label="${esc(title)}"><g filter="url(#rough)">
-   <path d="M${cx - Rr - 12} ${cy}A${Rr + 12} ${Rr + 12} 0 0 1 ${cx + Rr + 12} ${cy}Z" fill="${PAPER}" stroke="${INK}" stroke-width="2.4"/>
-   <path d="M${cx - Rr} ${cy}A${Rr} ${Rr} 0 0 1 ${cx + Rr} ${cy}L${cx + Rr - 20} ${cy}A${Rr - 20} ${Rr - 20} 0 0 0 ${cx - Rr + 20} ${cy}Z" fill="url(#h1)"/>${t}
-   <text x="${cx - Rr + 26}" y="${cy - 8}" font-family="IM Fell English SC,serif" font-size="14" fill="${INK}">${esc(left)}</text>
-   <text x="${cx + Rr - 26}" y="${cy - 8}" text-anchor="end" font-family="IM Fell English SC,serif" font-size="14" fill="${INK}">${esc(right)}</text>${ndl}
+  return `<svg viewBox="0 24 320 184" role="img" aria-label="${esc(title)}, from ${esc(left)} to ${esc(right)}"><g filter="url(#rough)">
+   <path d="M${cx - Rr - 12} ${base}V${cy}A${Rr + 12} ${Rr + 12} 0 0 1 ${cx + Rr + 12} ${cy}V${base}Z" fill="${PAPER}" stroke="${INK}" stroke-width="2.4"/>
+   <path d="M${cx - Rr} ${cy}A${Rr} ${Rr} 0 0 1 ${cx + Rr} ${cy}L${cx + Rr - 20} ${cy}A${Rr - 20} ${Rr - 20} 0 0 0 ${cx - Rr + 20} ${cy}Z" fill="url(#h1)"/>${t}${ndl}
    <circle cx="${cx}" cy="${cy}" r="8" fill="${INK}"/><circle cx="${cx - 2}" cy="${cy - 2}" r="2" fill="${PAPER}"/>
-   <rect x="${cx - Rr - 18}" y="${cy}" width="${2 * Rr + 36}" height="10" fill="url(#hx)" stroke="${INK}" stroke-width="1.5"/>
-   <text x="${cx}" y="${cy + 26}" text-anchor="middle" font-family="IM Fell English SC,serif" font-size="13" fill="${INK}" letter-spacing="2">${esc(title)}</text></g></svg>`;
+   <rect x="${cx - Rr - 18}" y="${base}" width="${2 * Rr + 36}" height="10" fill="url(#hx)" stroke="${INK}" stroke-width="1.5"/>
+   <text x="${cx - Rr - 18}" y="${base + 24}" font-family="IM Fell English SC,serif" font-size="14" fill="${INK}">${esc(left)}</text>
+   <text x="${cx + Rr + 18}" y="${base + 24}" text-anchor="end" font-family="IM Fell English SC,serif" font-size="14" fill="${INK}">${esc(right)}</text>
+   <text x="${cx}" y="${base + 24}" text-anchor="middle" font-family="IM Fell English SC,serif" font-size="13" fill="${INK}" letter-spacing="2">${esc(title)}</text></g></svg>`;
 }
 
 /* ---------- the founder ---------- */
@@ -641,6 +652,7 @@ export {
   food,
   cranium,
   dial,
+  readings,
   founder,
   SIGNATURE,
   tally,
